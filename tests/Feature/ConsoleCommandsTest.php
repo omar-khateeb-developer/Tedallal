@@ -27,6 +27,8 @@ class ConsoleCommandsTest extends TestCase
 
     public function test_daily_digest_uses_recognized_revenue_whatsapp_fallback_and_real_prep_metrics(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(12));
+
         $restaurant = Restaurant::factory()->create([
             'name' => 'مطعم الشام الأصيل',
             'status' => RestaurantStatus::Active,

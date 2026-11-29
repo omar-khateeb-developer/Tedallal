@@ -155,6 +155,8 @@ class TableQrFlowTest extends TestCase
         $this->assertSame('seated', $table->fresh()->operational_stage);
 
         // 3. Upcoming VIP reservation within 120m triggers vip_reserved notice
+        $this->travelTo(now()->startOfDay()->addHours(12));
+
         TableReservation::create([
             'restaurant_id' => $restaurant->id,
             'table_id' => $table->id,
