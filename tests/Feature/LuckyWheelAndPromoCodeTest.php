@@ -504,10 +504,19 @@ class LuckyWheelAndPromoCodeTest extends TestCase
 
         $this->assertSame(0, $restaurant->fresh()->wheelActivationDelayHours());
 
+        $session->close();
+        $secondSession = app(TableSessionService::class)->resolveOrCreate($table);
+        $this->withHeader('X-Session-Token', $secondSession->session_token)
+            ->postJson('/api/public/cart/items', [
+                'menu_item_id' => $item->id,
+                'quantity' => 5,
+            ])
+            ->assertSuccessful();
+
         $secondOrder = Order::create([
             'restaurant_id' => $restaurant->id,
             'table_id' => $table->id,
-            'table_session_id' => $session->id,
+            'table_session_id' => $secondSession->id,
             'order_number' => 'ORD-DELAY-02',
             'status' => 'served',
             'subtotal' => 100,
@@ -527,7 +536,7 @@ class LuckyWheelAndPromoCodeTest extends TestCase
         $immediateCode = $immediateSpin->json('voucher.code');
 
         // Immediately usable in the same session!
-        $this->withHeader('X-Session-Token', $session->session_token)
+        $this->withHeader('X-Session-Token', $secondSession->session_token)
             ->postJson('/api/public/promo-codes/validate', ['code' => $immediateCode])
             ->assertOk()
             ->assertJsonPath('data.code', $immediateCode);

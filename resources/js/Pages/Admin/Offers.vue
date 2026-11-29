@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import AdminNav from '@/Components/Admin/AdminNav.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, useForm } from '@inertiajs/vue3';
-import { ref, onMounted } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { ref, onMounted, watch } from 'vue';
 import axios from 'axios';
 import TextInput from '@/Components/TextInput.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -18,11 +18,39 @@ const stats = ref({
     used_wheel_vouchers: 0,
 });
 
+const page = usePage<any>();
+
+const defaultMaxDiscountByCurrency: Record<string, string> = {
+    SYP: '50000',
+    IQD: '25000',
+    EGP: '250',
+    SAR: '50',
+    AED: '50',
+    QAR: '50',
+    KWD: '5',
+    BHD: '5',
+    OMR: '5',
+    JOD: '10',
+    USD: '15',
+};
+
+function getDefaultMaxDiscount(): string {
+    const code = String(page.props.auth?.restaurant?.currency || 'SYP').toUpperCase();
+    return defaultMaxDiscountByCurrency[code] ?? '50000';
+}
+
 const form = useForm({
     code: '',
     discount_type: 'percentage',
     discount_value: '',
     min_order_value: '' as any,
+    max_discount_amount: getDefaultMaxDiscount() as any,
+});
+
+watch(() => form.discount_type, (nextType) => {
+    if (nextType === 'percentage' && (form.max_discount_amount === '' || form.max_discount_amount === null)) {
+        form.max_discount_amount = getDefaultMaxDiscount();
+    }
 });
 
 function formatDiscountVal(val: number | string): string {
@@ -66,8 +94,12 @@ const createOffer = async () => {
         if (payload.min_order_value === '' || payload.min_order_value === null) {
             delete (payload as any).min_order_value;
         }
+        if (payload.max_discount_amount === '' || payload.max_discount_amount === null || payload.discount_type !== 'percentage') {
+            delete (payload as any).max_discount_amount;
+        }
         await axios.post('/api/admin/promo-codes', payload);
         form.reset();
+        form.max_discount_amount = getDefaultMaxDiscount();
         await loadOffers();
     } catch (e: any) {
         alert(e.response?.data?.message || 'خطأ أثناء إضافة العرض');
@@ -232,7 +264,7 @@ const deleteOffer = async (id: number) => {
                         <p class="text-xs text-stone-500 dark:text-slate-400 mb-4">
                             🎡 ما سيظهر على العجلة للزبون هو <span class="font-bold text-amber-600 dark:text-amber-400">القيمة الحقيقية فقط</span> (نسبة أو مبلغ)، وليس كود الكوبون.
                         </p>
-                        <form @submit.prevent="createOffer" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+                        <form @submit.prevent="createOffer" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">نوع الخصم</label>
                                 <select v-model="form.discount_type" class="w-full border-gray-300 dark:border-slate-700 rounded-md shadow-xs bg-white dark:bg-slate-900 text-stone-900 dark:text-white focus:border-amber-500 focus:ring-amber-500 text-sm">
@@ -247,9 +279,23 @@ const deleteOffer = async (id: number) => {
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                     الحد الأدنى للفاتورة
-                                    <span class="text-[10px] text-stone-400 font-normal mr-1">(أمان: 3x تلقائياً)</span>
+                                    <span class="text-[10px] text-stone-400 font-normal mr-1">(أمان ثابت: ≥2x)</span>
                                 </label>
-                                <TextInput v-model="form.min_order_value" type="number" step="0.01" class="w-full" placeholder="تلقائي (اختياري)" />
+                                <TextInput v-model="form.min_order_value" type="number" step="0.01" class="w-full" placeholder="تلقائي 3x للثابت" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    أقصى مبلغ للخصم
+                                    <span class="text-[10px] text-stone-400 font-normal mr-1">(سقف للنسبة %)</span>
+                                </label>
+                                <TextInput
+                                    v-model="form.max_discount_amount"
+                                    type="number"
+                                    step="0.01"
+                                    class="w-full disabled:opacity-40"
+                                    :disabled="form.discount_type !== 'percentage'"
+                                    :placeholder="form.discount_type === 'percentage' ? 'اتركه فارغاً لخصم بلا سقف' : 'للنسبة المئوية فقط'"
+                                />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -294,6 +340,9 @@ const deleteOffer = async (id: number) => {
                                                     : `${formatDiscountVal(offer.discount_value)} ${formatCurr($page.props.auth.restaurant?.currency)}` }}
                                             </span>
                                         </span>
+                                        <div v-if="offer.discount_type === 'percentage' && parseFloat(offer.max_discount_amount) > 0" class="mt-1 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                                            🛡️ بحد أقصى: {{ formatDiscountVal(offer.max_discount_amount) }} {{ formatCurr($page.props.auth.restaurant?.currency) }}
+                                        </div>
                                     </td>
 
                                     <!-- Minimum Order Safety Threshold -->
@@ -355,6 +404,9 @@ const deleteOffer = async (id: number) => {
                                         {{ voucher.discount_type === 'percentage'
                                             ? `${formatDiscountVal(voucher.discount_value)}%`
                                             : `${formatDiscountVal(voucher.discount_value)} ${formatCurr($page.props.auth.restaurant?.currency)}` }}
+                                        <div v-if="voucher.discount_type === 'percentage' && parseFloat(voucher.max_discount_amount) > 0" class="mt-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                                            🛡️ سقف: {{ formatDiscountVal(voucher.max_discount_amount) }} {{ formatCurr($page.props.auth.restaurant?.currency) }}
+                                        </div>
                                     </td>
                                     <td class="py-3 px-4 text-xs font-semibold text-gray-700 dark:text-slate-300">
                                         <span v-if="parseFloat(voucher.min_order_value) > 0" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 dark:bg-slate-800 text-stone-700 dark:text-stone-300">

@@ -122,6 +122,26 @@ final class OrderStatusTransitionService
                 }
             }
 
+            // تعطيل أي قسيمة عجلة حظ تولدت من طلب تم إلغاؤه (لمنع استغلال أكواد الطلبات الملغاة)
+            if ($target === OrderStatus::Cancelled) {
+                $wheelToken = $order->wheelToken()->first();
+                if ($wheelToken && $wheelToken->generated_promo_code_id) {
+                    $spawnedPromo = PromoCode::withoutGlobalScopes()
+                        ->whereKey($wheelToken->generated_promo_code_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($spawnedPromo && $spawnedPromo->times_used === 0 && $spawnedPromo->is_active) {
+                        $spawnedPromo->update(['is_active' => false]);
+                        Log::info('Revoked generated wheel promo code due to cancelled origin order', [
+                            'order_id' => $order->id,
+                            'generated_promo_code_id' => $spawnedPromo->id,
+                            'code' => $spawnedPromo->code,
+                        ]);
+                    }
+                }
+            }
+
             // إغلاق جلسة الطاولة تلقائياً عند تقديم وسداد آخر طلب نشط لمنع تداخل الجلسات مع زبائن لاحقين
             if ($target === OrderStatus::Served && $order->table_session_id) {
                 $session = $order->tableSession;

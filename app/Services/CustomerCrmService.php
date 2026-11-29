@@ -251,6 +251,10 @@ final class CustomerCrmService
         $discountValue = (float) $loyalty['monetary_value'];
         $freeMenuItemId = $loyalty['reward_type'] === 'free_item' ? $loyalty['menu_item_id'] : null;
 
+        $minOrder = ($discountType === 'fixed' && ! $freeMenuItemId)
+            ? round($discountValue * 2, 2)
+            : 0;
+
         return PromoCode::withoutGlobalScopes()->create([
             'restaurant_id' => $restaurant->id,
             'customer_id' => $customer->id,
@@ -258,7 +262,7 @@ final class CustomerCrmService
             'source' => 'loyalty',
             'discount_type' => $discountType,
             'discount_value' => $discountValue,
-            'min_order_value' => 0,
+            'min_order_value' => $minOrder,
             'free_menu_item_id' => $freeMenuItemId,
             'is_active' => true,
             'starts_at' => now()->subMinute(),
@@ -297,6 +301,14 @@ final class CustomerCrmService
                 : $promo->min_order_value;
             $currency = $this->normalizeCurrency($restaurant->currency);
             $msg .= "🛒 الحد الأدنى للطلب: {$cleanMin} {$currency}\n";
+        }
+
+        if ($promo->discount_type === 'percentage' && $promo->max_discount_amount !== null && (float) $promo->max_discount_amount > 0) {
+            $cleanCap = ((float) $promo->max_discount_amount == (int) $promo->max_discount_amount)
+                ? (int) $promo->max_discount_amount
+                : $promo->max_discount_amount;
+            $currency = $this->normalizeCurrency($restaurant->currency);
+            $msg .= "🛡️ الحد الأقصى للخصم: {$cleanCap} {$currency}\n";
         }
 
         // Direct 1-click menu link with auto-applied coupon

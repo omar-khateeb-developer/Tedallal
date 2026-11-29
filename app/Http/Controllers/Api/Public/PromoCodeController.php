@@ -122,12 +122,15 @@ class PromoCodeController extends ApiController
         }
 
         $discount = $promoCode->calculateDiscount($subtotal, true);
+        $subtotalStr = number_format($subtotal, 2, '.', '');
 
         return $this->success([
             'code' => $promoCode->code,
             'discount_amount' => $discount,
             'discount_type' => $promoCode->discount_type,
             'discount_value' => (float)$promoCode->discount_value,
+            'max_discount_amount' => $promoCode->max_discount_amount !== null ? (float) $promoCode->max_discount_amount : null,
+            'is_capped' => $promoCode->isDiscountCapped($subtotalStr),
             'debug' => $isTestingMode ? array_merge(['testing_mode' => true], $diagnostics) : null,
         ]);
     }

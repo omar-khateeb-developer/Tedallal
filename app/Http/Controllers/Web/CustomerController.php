@@ -237,6 +237,7 @@ class CustomerController extends Controller
                     'discount_type' => $promo->discount_type,
                     'discount_value' => $val,
                     'min_order_value' => (float) $promo->min_order_value,
+                    'max_discount_amount' => $promo->max_discount_amount !== null ? (float) $promo->max_discount_amount : null,
                     'valid' => (bool) $diagnostics['valid'],
                     'reason_code' => $diagnostics['reason_code'],
                     'reason_message' => $diagnostics['reason_message'],
@@ -298,8 +299,14 @@ class CustomerController extends Controller
         $wheelToken = null;
         $isWheelClaimed = false;
 
-        // Only issue/expose wheel token & active session details to the legitimate session holder
-        if ($isSessionOwner) {
+        // Only issue/expose wheel token & active session details to the legitimate session holder,
+        // and never issue a new wheel token for cancelled, zero-total, or wheel-promo orders.
+        $eligibleForWheel = $isSessionOwner
+            && $order->status !== \App\Enums\OrderStatus::Cancelled
+            && (float) $order->total > 0
+            && ! ($order->promoCode && $order->promoCode->source === 'wheel');
+
+        if ($eligibleForWheel) {
             $wheelTokenModel = $order->wheelToken;
             if (! $wheelTokenModel) {
                 $wheelTokenModel = $order->wheelToken()->create([

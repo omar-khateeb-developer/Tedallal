@@ -95,15 +95,20 @@ class WheelController extends Controller
                 'is_immediate' => $isImmediate,
                 'expires_at' => $gen->expires_at ? $gen->expires_at->format('Y-m-d') : null,
                 'min_order_value' => (float) $gen->min_order_value,
+                'max_discount_amount' => $gen->max_discount_amount !== null ? (float) $gen->max_discount_amount : null,
                 'is_used' => $gen->times_used > 0 || !$gen->is_active,
             ];
 
             if ($wheelToken->customer_id && $wheelToken->customer) {
                 $crmService = app(CustomerCrmService::class);
+                $capLine = ($gen->discount_type === 'percentage' && $gen->max_discount_amount !== null && (float) $gen->max_discount_amount > 0)
+                    ? "🛡️ الحد الأقصى للخصم: " . ((float) $gen->max_discount_amount == (int) $gen->max_discount_amount ? (int) $gen->max_discount_amount : $gen->max_discount_amount) . " " . $this->normalizeCurrency($restaurant->currency) . "\n"
+                    : '';
                 $waMessage = "🎁 مبروك {$wheelToken->customer->name}! لقد ربحت {$claimedVoucher['discount_text']} من مطعمنا «{$restaurant->name}».\n\n"
                     . "🎟️ كود الخصم: {$gen->code}\n"
                     . "⏳ يبدأ من: " . ($isImmediate ? 'مفعّل فوراً (الآن)' : $claimedVoucher['starts_at']) . "\n"
                     . "📅 صالح لغاية تاريخ: " . ($claimedVoucher['expires_at'] ?? 'مفتوح') . "\n"
+                    . $capLine
                     . "\n✨ نتطلع لخدمتكم دائماً!";
                 $restaurantTargetPhone = $restaurant->whatsapp_phone ?: $restaurant->phone;
                 $targetPhone = $restaurantTargetPhone ?: $wheelToken->customer->phone;
@@ -293,6 +298,45 @@ class WheelController extends Controller
                 ], 422);
             }
 
+            // Anti-abuse guard 1: block unaccepted pending orders in postpaid too
+            if ($order && $order->status === \App\Enums\OrderStatus::Pending) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'جاري تأكيد طلبك لدى المطعم الآن — ستُفتح لك عجلة الحظ فور قبول طلبك وتجهيزه.',
+                ], 422);
+            }
+
+            // Anti-abuse guard 2: block zero-value orders and orders already paid with a wheel promo (no infinite free-wheel loop)
+            if ($order && (float) $order->total <= 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'لا تتاح عجلة الحظ للطلبات ذات القيمة الصفرية.',
+                ], 422);
+            }
+
+            if ($order && $order->promoCode && $order->promoCode->source === 'wheel') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'هذه الفاتورة استفادت بالفعل من خصم عجلة الحظ؛ العجلة متاحة للطلبات الجديدة غير المشمولة بقسائم العجلة.',
+                ], 422);
+            }
+
+            // Anti-abuse guard 3: allow at most 1 wheel spin per active table session (prevents order-splitting to farm spins)
+            if ($order && $order->table_session_id) {
+                $sessionAlreadySpun = OrderWheelToken::where('restaurant_id', $restaurant->id)
+                    ->where('id', '!=', $wheelToken->id)
+                    ->where('is_claimed', true)
+                    ->whereHas('order', fn ($q) => $q->where('table_session_id', $order->table_session_id))
+                    ->exists();
+
+                if ($sessionAlreadySpun) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'تم استخدام فرصة عجلة الحظ لهذه الجلسة مسبقاً (محاولة واحدة لكل جلسة طاولة).',
+                    ], 422);
+                }
+            }
+
             $slices = $this->buildSlicesForRestaurant($restaurant);
 
             if (empty($slices)) {
@@ -336,11 +380,16 @@ class WheelController extends Controller
             $startsAt = $isImmediate ? now()->subMinute() : now()->addHours($delayHours);
             $expiresAt = now()->addDays(14);
 
-            // Minimum order value: use manager's setting or smart safety default (3x discount)
+            // Minimum order safety floor: fixed wheel rewards ALWAYS require at least 3x discount_value (prevents free-meal exploit)
             $minOrderValue = (float) ($wonOffer->min_order_value ?? 0);
-            if ($minOrderValue <= 0 && $wonOffer->discount_type === 'fixed') {
-                $minOrderValue = round((float) $wonOffer->discount_value * 3, 2);
+            if ($wonOffer->discount_type === 'fixed') {
+                $safetyFloor = round((float) $wonOffer->discount_value * 3, 2);
+                $minOrderValue = max($minOrderValue, $safetyFloor);
             }
+
+            $maxDiscountAmount = ($wonOffer->discount_type === 'percentage' && $wonOffer->max_discount_amount !== null && (float) $wonOffer->max_discount_amount > 0)
+                ? (float) $wonOffer->max_discount_amount
+                : null;
 
             $generatedPromo = PromoCode::create([
                 'restaurant_id' => $restaurant->id,
@@ -349,6 +398,7 @@ class WheelController extends Controller
                 'discount_type' => $wonOffer->discount_type,
                 'discount_value' => $wonOffer->discount_value,
                 'min_order_value' => $minOrderValue,
+                'max_discount_amount' => $maxDiscountAmount,
                 'is_active' => true,
                 'starts_at' => $startsAt,
                 'is_single_use' => true,
@@ -381,6 +431,7 @@ class WheelController extends Controller
                     'is_immediate' => $isImmediate,
                     'expires_at' => $expiresAt->format('Y-m-d'),
                     'min_order_value' => (float) $generatedPromo->min_order_value,
+                    'max_discount_amount' => $maxDiscountAmount,
                 ],
             ]);
         });

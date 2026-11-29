@@ -31,18 +31,24 @@ class OrderPrintController extends Controller
         $wheelQrBase64 = null;
         $wheelUrl = null;
 
-        // Generate unique lucky wheel QR code printed on invoice (always available for customer visit)
-        $wheelToken = $order->wheelToken;
-        if (!$wheelToken) {
-            $wheelToken = $order->wheelToken()->create([
-                'restaurant_id' => $restaurant->id,
-                'token' => Str::random(16),
-                'expires_at' => now()->addDays(14),
-            ]);
-        }
+        // Generate unique lucky wheel QR code printed on invoice unless cancelled, zero-total, or already using a wheel voucher
+        $eligibleForWheel = $order->status !== \App\Enums\OrderStatus::Cancelled
+            && (float) $order->total > 0
+            && ! ($order->promoCode && $order->promoCode->source === 'wheel');
 
-        $wheelUrl = url("/wheel/{$wheelToken->token}");
-        $wheelQrBase64 = $this->qrCodeService->generateBase64ForUrl($wheelUrl, 180);
+        if ($eligibleForWheel) {
+            $wheelToken = $order->wheelToken;
+            if (!$wheelToken) {
+                $wheelToken = $order->wheelToken()->create([
+                    'restaurant_id' => $restaurant->id,
+                    'token' => Str::random(16),
+                    'expires_at' => now()->addDays(14),
+                ]);
+            }
+
+            $wheelUrl = url("/wheel/{$wheelToken->token}");
+            $wheelQrBase64 = $this->qrCodeService->generateBase64ForUrl($wheelUrl, 180);
+        }
 
         return view('admin.orders.print-invoice', [
             'restaurant' => $restaurant,

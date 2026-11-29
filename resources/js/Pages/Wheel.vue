@@ -24,6 +24,7 @@ interface Voucher {
     is_immediate?: boolean;
     expires_at: string | null;
     min_order_value: number;
+    max_discount_amount?: number | null;
     is_used?: boolean;
     is_demo?: boolean;
 }
@@ -195,6 +196,7 @@ const whatsappShareUrl = computed(() => {
         `⏳ الصلاحية: ${validityText}\n` +
         `📅 ينتهي في: ${voucher.value.expires_at}\n` +
         (voucher.value.min_order_value > 0 ? `🛒 الحد الأدنى للطلب: ${voucher.value.min_order_value} ${props.restaurant.currency}\n` : '') +
+        (voucher.value.max_discount_amount && voucher.value.max_discount_amount > 0 ? `🛡️ الحد الأقصى للخصم: ${voucher.value.max_discount_amount} ${props.restaurant.currency}\n` : '') +
         (props.restaurant.menu_url ? `\n🍽️ رابط قائمة الطعام:\n${props.restaurant.menu_url}\n` : '') +
         `\n✨ نتطلع لزيارتكم القادمة!`;
     const encoded = encodeURIComponent(text);
@@ -1127,6 +1129,10 @@ onUnmounted(() => {
                                 <div v-if="voucher.min_order_value > 0" class="flex items-center gap-2">
                                     <span>🛒</span>
                                     <span>الحد الأدنى للطلب: {{ formatNumber(voucher.min_order_value) }} {{ normalizeCurrency(restaurant.currency) }}</span>
+                                </div>
+                                <div v-if="voucher.max_discount_amount && voucher.max_discount_amount > 0" class="flex items-center gap-2">
+                                    <span>🛡️</span>
+                                    <span>الحد الأقصى للخصم: {{ formatNumber(voucher.max_discount_amount) }} {{ normalizeCurrency(restaurant.currency) }}</span>
                                 </div>
                                 <div v-if="voucher.is_used" class="mt-2 p-2 rounded-lg bg-red-950/50 border border-red-800/60 text-red-300 font-bold text-center text-xs flex items-center justify-center gap-1.5">
                                     <span>⚠️</span>

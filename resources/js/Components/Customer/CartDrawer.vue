@@ -61,6 +61,8 @@ const finalTotal = computed(() => subtractMoney(subtotal.value, discountAmount.v
 
 const appliedDiscountType = ref<'percentage' | 'fixed' | ''>('');
 const appliedDiscountValue = ref<number>(0);
+const appliedMaxDiscountAmount = ref<number | null>(null);
+const appliedIsCapped = ref(false);
 
 const finalTotalFormatted = computed(() => formatPriceValue(finalTotal.value));
 
@@ -118,12 +120,16 @@ async function applyPromo() {
         discountAmount.value = data.data.discount_amount.toString();
         appliedDiscountType.value = data.data.discount_type || '';
         appliedDiscountValue.value = Number(data.data.discount_value || 0);
+        appliedMaxDiscountAmount.value = data.data.max_discount_amount != null ? Number(data.data.max_discount_amount) : null;
+        appliedIsCapped.value = Boolean(data.data.is_capped);
     } catch (e: any) {
         promoError.value = e.response?.data?.message || 'الكوبون غير صالح أو لا يغطي الحد الأدنى للطلب';
         appliedCode.value = '';
         discountAmount.value = '0.00';
         appliedDiscountType.value = '';
         appliedDiscountValue.value = 0;
+        appliedMaxDiscountAmount.value = null;
+        appliedIsCapped.value = false;
     } finally {
         validatingPromo.value = false;
     }
@@ -134,6 +140,8 @@ function removePromo() {
     discountAmount.value = '0.00';
     appliedDiscountType.value = '';
     appliedDiscountValue.value = 0;
+    appliedMaxDiscountAmount.value = null;
+    appliedIsCapped.value = false;
     promoInput.value = '';
     promoError.value = '';
     showPromoInput.value = false;
@@ -342,6 +350,7 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                                 تم تطبيق الكوبون ({{ appliedCode }}) —
                                 <template v-if="appliedDiscountType === 'percentage' && appliedDiscountValue > 0">
                                     خصم {{ appliedDiscountValue }}% ({{ discountFormatted }} {{ displayCurrency }})
+                                    <span v-if="appliedIsCapped && appliedMaxDiscountAmount" class="opacity-90">· سقف {{ formatPriceValue(appliedMaxDiscountAmount) }} {{ displayCurrency }}</span>
                                 </template>
                                 <template v-else>
                                     خصم {{ discountFormatted }} {{ displayCurrency }}

@@ -55,6 +55,7 @@ const props = defineProps<{
         discount_type: string;
         discount_value: number;
         min_order_value: number;
+        max_discount_amount?: number | null;
         valid: boolean;
         reason_code: string;
         reason_message: string;
@@ -708,8 +709,9 @@ onUnmounted(() => {
                         <span class="text-emerald-700 dark:text-emerald-300 font-black">بقيمة {{ urlPromo.discount_label }}</span>
                         — سيُطبق تلقائياً على فاتورتك عند فتح السلة!
                     </p>
-                    <p v-if="urlPromo.min_order_value > 0" class="text-[11px] opacity-80 mt-0.5">
-                        الحد الأدنى للطلب لتفعيل الخصم: {{ urlPromo.min_order_value }} {{ restaurant.currency }}
+                    <p v-if="urlPromo.min_order_value > 0 || (urlPromo.max_discount_amount && urlPromo.max_discount_amount > 0)" class="text-[11px] opacity-80 mt-0.5 flex flex-wrap gap-x-3">
+                        <span v-if="urlPromo.min_order_value > 0">الحد الأدنى للطلب لتفعيل الخصم: {{ urlPromo.min_order_value }} {{ restaurant.currency }}</span>
+                        <span v-if="urlPromo.max_discount_amount && urlPromo.max_discount_amount > 0">الحد الأقصى للخصم: {{ urlPromo.max_discount_amount }} {{ restaurant.currency }}</span>
                     </p>
                 </div>
             </div>

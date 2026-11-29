@@ -18,6 +18,7 @@ class PromoCode extends Model
         'discount_type',
         'discount_value',
         'min_order_value',
+        'max_discount_amount',
         'free_menu_item_id',
         'is_active',
         'starts_at',
@@ -40,6 +41,7 @@ class PromoCode extends Model
         'reminded_at' => 'datetime',
         'discount_value' => 'decimal:2',
         'min_order_value' => 'decimal:2',
+        'max_discount_amount' => 'decimal:2',
     ];
 
     public function restaurant(): BelongsTo
@@ -182,6 +184,7 @@ class PromoCode extends Model
                 'is_single_use' => (bool)$this->is_single_use,
                 'times_used' => (int)$this->times_used,
                 'min_order_value' => (float)$this->min_order_value,
+                'max_discount_amount' => $this->max_discount_amount !== null ? (float) $this->max_discount_amount : null,
                 'discount_type' => $this->discount_type,
                 'discount_value' => (float)$this->discount_value,
                 'current_total' => $orderTotal !== null ? (float)$orderTotal : null,
@@ -203,7 +206,27 @@ class PromoCode extends Model
         }
 
         $percent = number_format(max(0.0, (float) $this->discount_value), 2, '.', '');
-        return \App\Support\MoneyCalculator::percentage($cleanTotal, $percent);
+        $discount = \App\Support\MoneyCalculator::percentage($cleanTotal, $percent);
+
+        if ($this->max_discount_amount !== null && (float) $this->max_discount_amount > 0) {
+            $cap = number_format((float) $this->max_discount_amount, 2, '.', '');
+            $discount = \App\Support\MoneyCalculator::min($discount, $cap);
+        }
+
+        return $discount;
+    }
+
+    public function isDiscountCapped(string $orderTotal): bool
+    {
+        if ($this->discount_type !== 'percentage' || $this->max_discount_amount === null || (float) $this->max_discount_amount <= 0) {
+            return false;
+        }
+
+        $cleanTotal = number_format((float) $orderTotal, 2, '.', '');
+        $percent = number_format(max(0.0, (float) $this->discount_value), 2, '.', '');
+        $uncapped = \App\Support\MoneyCalculator::percentage($cleanTotal, $percent);
+
+        return (float) $uncapped > (float) $this->max_discount_amount;
     }
 
     public function calculateDiscount(float $orderTotal, bool $alreadyValidated = false): float
