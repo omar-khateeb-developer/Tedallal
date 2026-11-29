@@ -512,6 +512,16 @@ onMounted(() => {
     window.addEventListener('click', handleGlobalClick);
 });
 
+const navSections = computed(() => [
+    { href: '#platform-mockups', label: currentLocale.value === 'ar' ? 'للمطاعم' : 'For Restaurants' },
+    { href: '#platform-mockups', label: currentLocale.value === 'ar' ? 'المزايا' : 'Features' },
+    { href: '#showcase', label: currentLocale.value === 'ar' ? 'القوائم الذكية' : 'Digital Menus' },
+    { href: '#floor-to-kitchen', label: currentLocale.value === 'ar' ? 'من الصالة للمطبخ' : 'Floor to Kitchen', isLive: true },
+    { href: '#bento', label: currentLocale.value === 'ar' ? 'التشغيل الذكي' : 'Operations' },
+    { href: '#roi', label: currentLocale.value === 'ar' ? 'العائد والوفورات' : 'ROI & Profit' },
+    { href: '#faqs', label: currentLocale.value === 'ar' ? 'الأسئلة الشائعة' : 'FAQs' },
+]);
+
 onUnmounted(() => {
     window.removeEventListener('scroll', handleScroll);
     window.removeEventListener('click', handleGlobalClick);
@@ -599,41 +609,57 @@ onUnmounted(() => {
                         </div>
                     </Link>
 
-                    <!-- Navigation Links -->
-                    <nav class="hidden xl:flex items-center gap-2 2xl:gap-4 text-[11px] 2xl:text-xs font-bold whitespace-nowrap" :class="isDark ? 'text-stone-300' : 'text-stone-700'">
-                        <a href="#platform-mockups" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'للمطاعم' : 'For Restaurants' }}
-                        </a>
-                        <a href="#platform-mockups" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'المزايا' : 'Features' }}
-                        </a>
-                        <a href="#showcase" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'القوائم الذكية' : 'Digital Menus' }}
-                        </a>
-                        <a href="#floor-to-kitchen" class="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
-                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping shrink-0"></span>
-                            {{ currentLocale === 'ar' ? 'من الصالة للمطبخ' : 'Floor to Kitchen' }}
-                        </a>
-                        <a href="#bento" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'التشغيل الذكي' : 'Operations' }}
-                        </a>
-                        <a href="#roi" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'العائد والوفورات' : 'ROI & Profit' }}
-                        </a>
-                        <a href="#faqs" class="hover:text-amber-400 transition-colors whitespace-nowrap">
-                            {{ currentLocale === 'ar' ? 'الأسئلة الشائعة' : 'FAQs' }}
-                        </a>
+                    <!-- Navigation Links (Refined Royal Hairline Separators & Hover Pills) -->
+                    <nav
+                        class="hidden xl:flex items-center gap-0 2xl:gap-1 px-1.5 2xl:px-2 py-1 rounded-2xl border text-[11px] 2xl:text-xs font-bold whitespace-nowrap transition-colors"
+                        :class="isDark
+                            ? 'text-stone-300 bg-white/[0.03] border-amber-500/15'
+                            : 'text-stone-700 bg-white/75 border-[#C5A059]/25 shadow-2xs'"
+                    >
+                        <template v-for="(navItem, idx) in navSections" :key="navItem.label">
+                            <span
+                                v-if="idx > 0"
+                                aria-hidden="true"
+                                class="h-3.5 w-px shrink-0"
+                                :class="isDark
+                                    ? 'bg-gradient-to-b from-transparent via-amber-400/35 to-transparent'
+                                    : 'bg-gradient-to-b from-transparent via-[#C5A059]/55 to-transparent'"
+                            ></span>
+                            <a
+                                :href="navItem.href"
+                                class="px-1.5 2xl:px-2.5 py-1.5 rounded-xl transition-all duration-200 flex items-center gap-1.5 whitespace-nowrap"
+                                :class="isDark
+                                    ? 'hover:bg-amber-500/10 hover:text-amber-300'
+                                    : 'hover:bg-amber-500/10 hover:text-[#8C6010]'"
+                            >
+                                <span v-if="navItem.isLive" class="relative flex h-1.5 w-1.5 shrink-0">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
+                                </span>
+                                <span>{{ navItem.label }}</span>
+                            </a>
+                        </template>
+
+                        <span
+                            aria-hidden="true"
+                            class="h-3.5 w-px mx-1 shrink-0"
+                            :class="isDark
+                                ? 'bg-gradient-to-b from-transparent via-amber-400/45 to-transparent'
+                                : 'bg-gradient-to-b from-transparent via-[#C5A059]/65 to-transparent'"
+                        ></span>
+
                         <a
                             href="/presentation"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="hover:text-amber-400 transition-colors flex items-center gap-1.5 font-bold whitespace-nowrap"
-                            :class="isDark ? 'text-amber-300' : 'text-[#8C6010]'"
+                            class="px-2 2xl:px-3 py-1 rounded-xl border transition-all duration-200 flex items-center gap-1 font-extrabold whitespace-nowrap"
+                            :class="isDark
+                                ? 'text-amber-300 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20 hover:border-amber-400/50'
+                                : 'text-[#8C6010] bg-amber-500/10 border-[#C5A059]/40 hover:bg-amber-500/20'"
                             :title="currentLocale === 'ar' ? 'عرض الملف التَعريفي لمُلَّاك المطاعِم' : 'Executive Pitch Deck'"
                         >
-                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
                             <span>{{ currentLocale === 'ar' ? 'الملف التعريفي' : 'Pitch Deck' }}</span>
-                            <svg class="w-3 h-3 opacity-75 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <svg class="w-3 h-3 opacity-80 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M7 7h10v10" />
                             </svg>
                         </a>
