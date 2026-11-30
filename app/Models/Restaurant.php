@@ -23,6 +23,10 @@ class Restaurant extends Model
         'currency',
         'status',
         'subscription_expires_at',
+        'is_trial',
+        'grace_hours',
+        'agreed_price',
+        'billing_currency',
         'navbar_image',
         'features',
         'whatsapp_status',
@@ -37,6 +41,7 @@ class Restaurant extends Model
         'currency' => 'SYP',
         'type' => 'postpaid',
         'plan' => 'basic',
+        'grace_hours' => 72,
     ];
 
     protected $appends = [
@@ -46,6 +51,12 @@ class Restaurant extends Model
         'effective_features',
         'is_expired',
         'days_remaining',
+        'hours_remaining',
+        'is_in_grace_period',
+        'is_hard_expired',
+        'grace_hours_remaining',
+        'grace_ends_at',
+        'subscription_status',
     ];
 
     protected function casts(): array
@@ -56,6 +67,9 @@ class Restaurant extends Model
             'features' => 'array',
             'windows_count' => 'integer',
             'subscription_expires_at' => 'datetime',
+            'is_trial' => 'boolean',
+            'grace_hours' => 'integer',
+            'agreed_price' => 'decimal:2',
             'whatsapp_connected_at' => 'datetime',
             'whatsapp_auto_reply_enabled' => 'boolean',
             'whatsapp_expiring_reminders_enabled' => 'boolean',
@@ -147,9 +161,19 @@ class Restaurant extends Model
         return $this->hasMany(TableReservation::class);
     }
 
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class)->latest();
+    }
+
+    public function platformNotificationLogs(): HasMany
+    {
+        return $this->hasMany(PlatformNotificationLog::class)->latest('sent_at');
+    }
+
     public function isActive(): bool
     {
-        return $this->status === RestaurantStatus::Active && ! $this->isExpired();
+        return $this->status === RestaurantStatus::Active && ! $this->isHardExpired();
     }
 
     public function isBasic(): bool
@@ -167,6 +191,20 @@ class Restaurant extends Model
         return $this->plan === RestaurantPlan::Max;
     }
 
+    public function graceHours(): int
+    {
+        return $this->grace_hours !== null ? max(0, (int) $this->grace_hours) : 72;
+    }
+
+    public function graceEndsAt(): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->subscription_expires_at) {
+            return null;
+        }
+
+        return $this->subscription_expires_at->copy()->addHours($this->graceHours());
+    }
+
     public function isExpired(): bool
     {
         if (! $this->subscription_expires_at) {
@@ -175,9 +213,41 @@ class Restaurant extends Model
         return $this->subscription_expires_at->isPast();
     }
 
+    public function isInGracePeriod(): bool
+    {
+        if (! $this->subscription_expires_at || ! $this->subscription_expires_at->isPast()) {
+            return false;
+        }
+
+        $graceEnd = $this->graceEndsAt();
+        return $graceEnd !== null && now()->lte($graceEnd);
+    }
+
+    public function isHardExpired(): bool
+    {
+        if (! $this->subscription_expires_at) {
+            return false;
+        }
+
+        $graceEnd = $this->graceEndsAt();
+        return $graceEnd !== null && now()->gt($graceEnd);
+    }
+
     public function isSubscriptionActive(): bool
     {
-        return $this->isActive() && ! $this->isExpired();
+        return $this->isActive() && ! $this->isHardExpired();
+    }
+
+    public function hoursRemaining(): ?int
+    {
+        if (! $this->subscription_expires_at) {
+            return null;
+        }
+        if ($this->subscription_expires_at->isPast()) {
+            return 0;
+        }
+
+        return max(1, (int) ceil(now()->diffInMinutes($this->subscription_expires_at, false) / 60));
     }
 
     public function daysRemaining(): ?int
@@ -188,7 +258,44 @@ class Restaurant extends Model
         if ($this->subscription_expires_at->isPast()) {
             return 0;
         }
-        return (int) now()->diffInDays($this->subscription_expires_at, false);
+
+        return max(1, (int) ceil(now()->diffInHours($this->subscription_expires_at, false) / 24));
+    }
+
+    public function graceHoursRemaining(): int
+    {
+        if (! $this->isInGracePeriod()) {
+            return 0;
+        }
+
+        $graceEnd = $this->graceEndsAt();
+        if (! $graceEnd) {
+            return 0;
+        }
+
+        return max(1, (int) ceil(now()->diffInMinutes($graceEnd, false) / 60));
+    }
+
+    public function subscriptionStatus(): string
+    {
+        if ($this->status !== RestaurantStatus::Active || $this->isHardExpired()) {
+            return 'suspended';
+        }
+        if ($this->isInGracePeriod()) {
+            return 'grace_period';
+        }
+        if (! $this->subscription_expires_at) {
+            return 'unlimited';
+        }
+        if ($this->is_trial) {
+            return 'trial';
+        }
+        $days = $this->daysRemaining();
+        if ($days !== null && $days <= 7) {
+            return 'expiring_soon';
+        }
+
+        return 'active';
     }
 
     public function getPlanLabelAttribute(): string
@@ -211,6 +318,36 @@ class Restaurant extends Model
         return $this->daysRemaining();
     }
 
+    public function getHoursRemainingAttribute(): ?int
+    {
+        return $this->hoursRemaining();
+    }
+
+    public function getIsInGracePeriodAttribute(): bool
+    {
+        return $this->isInGracePeriod();
+    }
+
+    public function getIsHardExpiredAttribute(): bool
+    {
+        return $this->isHardExpired();
+    }
+
+    public function getGraceHoursRemainingAttribute(): int
+    {
+        return $this->graceHoursRemaining();
+    }
+
+    public function getGraceEndsAtAttribute(): ?string
+    {
+        return $this->graceEndsAt()?->format('Y-m-d H:i');
+    }
+
+    public function getSubscriptionStatusAttribute(): string
+    {
+        return $this->subscriptionStatus();
+    }
+
     public function getEffectiveFeaturesAttribute(): array
     {
         return $this->computedFeatures();
@@ -228,7 +365,7 @@ class Restaurant extends Model
 
     public function hasFeature(string $feature): bool
     {
-        if ($this->isExpired()) {
+        if ($this->isHardExpired()) {
             return false;
         }
         $features = $this->computedFeatures();

@@ -45,9 +45,7 @@ const loading = ref(false);
 const serviceType = ref<'dine_in' | 'takeaway'>(props.isTakeawayPoint ? 'takeaway' : 'dine_in');
 
 watch(() => props.isTakeawayPoint, (takeaway) => {
-    if (takeaway) {
-        serviceType.value = 'takeaway';
-    }
+    serviceType.value = takeaway ? 'takeaway' : 'dine_in';
 }, { immediate: true });
 const generalNote = ref('');
 const promoInput = ref('');
@@ -153,7 +151,7 @@ function handleOrderSubmit() {
     if (isSubmittingLocal.value || props.submitting) return;
     isSubmittingLocal.value = true;
     emit('submit-order', {
-        serviceType: props.isTakeawayPoint ? 'takeaway' : serviceType.value,
+        serviceType: props.isTakeawayPoint ? 'takeaway' : 'dine_in',
         customerNote: generalNote.value.trim(),
         promoCode: appliedCode.value,
     });
@@ -289,11 +287,10 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                     </article>
                 </div>
 
-                <!-- 2. خيار نوع الخدمة المباشر (محلي أو سفري) بلمسة واحدة -->
-                <div class="pt-2 border-t border-stone-100 dark:border-slate-800/80">
+                <!-- 2. توضيح طلب السفري التلقائي لنقاط الاستلام فقط -->
+                <div v-if="isTakeawayPoint" class="pt-2 border-t border-stone-100 dark:border-slate-800/80">
                     <label class="mb-1.5 block text-xs font-bold text-stone-700 dark:text-slate-300">طريقة الاستلام</label>
                     <div
-                        v-if="isTakeawayPoint"
                         class="flex items-center gap-3 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/30 px-3.5 py-2.5 text-sky-800 dark:text-sky-200"
                     >
                         <span class="text-xl shrink-0">🥡</span>
@@ -301,35 +298,6 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                             <p class="font-bold">طلب سفري (تغليف للاستلام المباشر)</p>
                             <p class="text-[11px] opacity-85">محدد تلقائياً لرمز نقطة الاستلام ولا يحتاج إلى طاولة.</p>
                         </div>
-                    </div>
-                    <div v-else class="grid grid-cols-2 gap-2">
-                        <button
-                            type="button"
-                            @click="serviceType = 'dine_in'"
-                            :class="[
-                                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 font-bold text-xs transition-all cursor-pointer active:scale-95',
-                                serviceType === 'dine_in'
-                                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-300 shadow-2xs'
-                                    : 'border-stone-200 dark:border-slate-800 text-stone-600 dark:text-slate-400 hover:border-stone-300 dark:hover:border-slate-700'
-                            ]"
-                        >
-                            <span class="text-base">🍽️</span>
-                            <span>محلي (على الطاولة)</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="serviceType = 'takeaway'"
-                            :class="[
-                                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 font-bold text-xs transition-all cursor-pointer active:scale-95',
-                                serviceType === 'takeaway'
-                                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-300 shadow-2xs'
-                                    : 'border-stone-200 dark:border-slate-800 text-stone-600 dark:text-slate-400 hover:border-stone-300 dark:hover:border-slate-700'
-                            ]"
-                        >
-                            <span class="text-base">🥡</span>
-                            <span>سفري (تغليف للاستلام)</span>
-                        </button>
                     </div>
                 </div>
 

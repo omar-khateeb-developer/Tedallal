@@ -23,9 +23,7 @@ const serviceType = defineModel<string>('serviceType', { default: 'dine_in' });
 const promoCode = defineModel<string>('promoCode', { default: '' });
 
 watch(() => props.isTakeawayPoint, (takeaway) => {
-    if (takeaway) {
-        serviceType.value = 'takeaway';
-    }
+    serviceType.value = takeaway ? 'takeaway' : 'dine_in';
 }, { immediate: true });
 
 const promoInput = ref('');
@@ -140,11 +138,10 @@ const emit = defineEmits<{
                 <!-- جسم النافذة القابل للتمرير -->
                 <div class="flex-1 overflow-y-auto scrollbar-hide px-5 py-4 space-y-4">
 
-                <!-- خيار نوع الطلب (محلي / سفري) -->
-                <div class="mt-4">
+                <!-- توضيح الطلب السفري لنقاط الاستلام فقط -->
+                <div v-if="isTakeawayPoint" class="mt-4">
                     <label class="mb-2 block text-xs font-bold text-stone-700 dark:text-slate-300">نوع الطلب</label>
                     <div
-                        v-if="isTakeawayPoint"
                         class="flex items-center gap-3 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/30 px-3.5 py-2.5 text-sky-800 dark:text-sky-200"
                     >
                         <span class="text-xl shrink-0">🥡</span>
@@ -152,35 +149,6 @@ const emit = defineEmits<{
                             <p class="font-bold">طلب سفري (استلام مباشر)</p>
                             <p class="text-[11px] opacity-85">تم تحديد الطلب كسفري تلقائياً لكونك تمسح رمز نقطة الاستلام.</p>
                         </div>
-                    </div>
-                    <div v-else class="grid grid-cols-2 gap-2.5">
-                        <button
-                            type="button"
-                            @click="serviceType = 'dine_in'"
-                            :class="[
-                                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 font-bold text-xs transition-all',
-                                serviceType === 'dine_in'
-                                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-300 shadow-xs'
-                                    : 'border-stone-200 dark:border-slate-800 text-stone-600 dark:text-slate-400 hover:border-stone-300 dark:hover:border-slate-700'
-                            ]"
-                        >
-                            <span class="text-base">🍽️</span>
-                            <span>محلي / في الصالة</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="serviceType = 'takeaway'"
-                            :class="[
-                                'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 font-bold text-xs transition-all',
-                                serviceType === 'takeaway'
-                                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:border-amber-500 dark:text-amber-300 shadow-xs'
-                                    : 'border-stone-200 dark:border-slate-800 text-stone-600 dark:text-slate-400 hover:border-stone-300 dark:hover:border-slate-700'
-                            ]"
-                        >
-                            <span class="text-base">🥡</span>
-                            <span>سفري / استلام</span>
-                        </button>
                     </div>
                 </div>
 

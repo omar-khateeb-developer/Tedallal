@@ -8,7 +8,6 @@ import CountryFlag from '@/Components/CountryFlag.vue';
 import PwaInstallButton from '@/Components/PwaInstallButton.vue';
 
 const AiBusinessConsultant = defineAsyncComponent(() => import('@/Components/AiBusinessConsultant.vue'));
-const RoiCalculator = defineAsyncComponent(() => import('@/Components/RoiCalculator.vue'));
 
 interface Props {
     canLogin?: boolean;
@@ -319,6 +318,7 @@ const activeBridgeTab = ref<'dining' | 'kitchen'>('dining');
 // =========================================================================
 // 6. Interactive Bento & Operating Mode
 // =========================================================================
+const activeTourTab = ref<'operations' | 'menu' | 'growth'>('operations');
 const selectedOperatingMode = ref<'postpaid' | 'prepaid'>('postpaid');
 const luckyWheelSpinning = ref(false);
 const luckyWheelWonVoucher = ref<string | null>('VIP-WELCOME-15%');
@@ -513,12 +513,9 @@ onMounted(() => {
 });
 
 const navSections = computed(() => [
-    { href: '#platform-mockups', label: currentLocale.value === 'ar' ? 'للمطاعم' : 'For Restaurants' },
-    { href: '#platform-mockups', label: currentLocale.value === 'ar' ? 'المزايا' : 'Features' },
-    { href: '#showcase', label: currentLocale.value === 'ar' ? 'القوائم الذكية' : 'Digital Menus' },
-    { href: '#floor-to-kitchen', label: currentLocale.value === 'ar' ? 'من الصالة للمطبخ' : 'Floor to Kitchen', isLive: true },
-    { href: '#bento', label: currentLocale.value === 'ar' ? 'التشغيل الذكي' : 'Operations' },
-    { href: '#roi', label: currentLocale.value === 'ar' ? 'العائد والوفورات' : 'ROI & Profit' },
+    { href: '#experience-tour', label: currentLocale.value === 'ar' ? 'التجربة الحية' : 'Live Tour', isLive: true },
+    { href: '#floor-to-kitchen', label: currentLocale.value === 'ar' ? 'من الصالة للمطبخ' : 'Floor to Kitchen' },
+    { href: '#roi', label: currentLocale.value === 'ar' ? 'العائد والتوفير' : 'ROI & Profit' },
     { href: '#faqs', label: currentLocale.value === 'ar' ? 'الأسئلة الشائعة' : 'FAQs' },
 ]);
 
@@ -633,36 +630,11 @@ onUnmounted(() => {
                                     : 'hover:bg-amber-500/10 hover:text-[#8C6010]'"
                             >
                                 <span v-if="navItem.isLive" class="relative flex h-1.5 w-1.5 shrink-0">
-                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                                     <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
                                 </span>
                                 <span>{{ navItem.label }}</span>
                             </a>
                         </template>
-
-                        <span
-                            aria-hidden="true"
-                            class="h-3.5 w-px mx-1 shrink-0"
-                            :class="isDark
-                                ? 'bg-gradient-to-b from-transparent via-amber-400/45 to-transparent'
-                                : 'bg-gradient-to-b from-transparent via-[#C5A059]/65 to-transparent'"
-                        ></span>
-
-                        <a
-                            href="/presentation"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="px-2 2xl:px-3 py-1 rounded-xl border transition-all duration-200 flex items-center gap-1 font-extrabold whitespace-nowrap"
-                            :class="isDark
-                                ? 'text-amber-300 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20 hover:border-amber-400/50'
-                                : 'text-[#8C6010] bg-amber-500/10 border-[#C5A059]/40 hover:bg-amber-500/20'"
-                            :title="currentLocale === 'ar' ? 'عرض الملف التَعريفي لمُلَّاك المطاعِم' : 'Executive Pitch Deck'"
-                        >
-                            <span>{{ currentLocale === 'ar' ? 'الملف التعريفي' : 'Pitch Deck' }}</span>
-                            <svg class="w-3 h-3 opacity-80 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M7 7h10v10" />
-                            </svg>
-                        </a>
                     </nav>
 
                     <!-- Header Utility Tools -->
@@ -677,7 +649,7 @@ onUnmounted(() => {
                             >
                                 <CountryFlag :code="currentCountryCode" size="sm" />
                                 <span class="text-amber-400 font-bold text-[11px]">{{ currentCurrencySymbol }}</span>
-                                <span class="font-black text-[11px] opacity-70">{{ currentCountryCode }}</span>
+                                <span class="font-black text-[11px]" :class="isDark ? 'text-stone-300' : 'text-stone-600'">{{ currentCountryCode }}</span>
                                 <svg class="w-3 h-3 opacity-60 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                 </svg>
@@ -813,9 +785,9 @@ onUnmounted(() => {
                                 </div>
 
                                 <!-- Sub-label Badge -->
-                                <div class="mt-1 sm:mt-4 inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border shadow-lg transition-transform hover:scale-105" :class="isDark ? 'bg-amber-500/15 border-amber-500/35 text-amber-300' : 'bg-amber-50/90 border-[#C5A059]/40 text-[#7A5208]'">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                                    <span class="text-[9px] sm:text-xs font-black uppercase tracking-widest">
+                                <div class="mt-1 sm:mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border shadow-sm" :class="isDark ? 'bg-amber-500/15 border-amber-500/35 text-amber-300' : 'bg-amber-50/90 border-[#C5A059]/40 text-[#7A5208]'">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                    <span class="text-[10px] sm:text-xs font-black uppercase tracking-wider">
                                         {{ currentLocale === 'ar' ? 'المنظومة السحابية الفاخرة للضيافة' : 'EXQUISITE HOSPITALITY OS' }}
                                     </span>
                                 </div>
@@ -823,71 +795,54 @@ onUnmounted(() => {
 
                             <!-- Luxury Glassmorphic Card -->
                             <div class="lg:col-span-7 order-2 lg:order-1">
-                                <div :class="isDark ? 'glass-ultra text-white shadow-2xl' : 'glass-ultra text-stone-900 shadow-[0_15px_45px_rgba(28,25,23,0.08)]'" class="rounded-2xl sm:rounded-3xl p-3 sm:p-8 lg:p-10 relative overflow-hidden transition-all duration-300">
+                                <div :class="isDark ? 'glass-ultra text-white shadow-2xl' : 'glass-ultra text-stone-900 shadow-[0_15px_45px_rgba(28,25,23,0.08)]'" class="rounded-2xl sm:rounded-3xl p-4 sm:p-8 lg:p-10 relative overflow-hidden transition-all duration-300">
                                     
                                     <!-- Main Title -->
-                                    <h1 class="text-base sm:text-3xl lg:text-5xl font-black leading-snug mb-0.5 sm:mb-1 tracking-tight transition-colors" :class="isDark ? 'text-white' : 'text-stone-900'">
+                                    <h1 class="text-xl sm:text-3xl lg:text-5xl font-black leading-snug mb-2 sm:mb-3 tracking-tight transition-colors" :class="isDark ? 'text-white' : 'text-stone-900'">
                                         {{ currentLocale === 'ar' ? 'تَدلَّل - لإدارةٍ راقيةٍ للمطاعم' : 'TEDALLAL - For Exquisite Restaurant Management' }}
                                     </h1>
 
-                                    <!-- Subtitle / English line -->
-                                    <p class="text-[10px] sm:text-sm font-bold tracking-wide mb-1 sm:mb-2" :class="isDark ? 'text-amber-400' : 'text-[#8C6010]'">
-                                        TEDALLAL - For Exquisite Restaurant Management
-                                    </p>
-
                                     <!-- Tagline -->
-                                    <p class="text-[11px] sm:text-sm leading-relaxed mb-2.5 sm:mb-4 font-medium transition-colors" :class="isDark ? 'text-stone-300' : 'text-stone-700'">
+                                    <p class="text-xs sm:text-base leading-relaxed mb-4 sm:mb-5 font-medium transition-colors" :class="isDark ? 'text-stone-300' : 'text-stone-700'">
                                         {{ currentLocale === 'ar'
-                                            ? 'تدلّل • الإدارة الراقية للمطاعم. تجربة طعام ملكية لرواد مطعمك، مع شاشات مطبخ KDS فورية، تحليلات مالية شفافة، و0% عمولات مجحفة.'
+                                            ? 'تجربة طعام ملكية لضيوفك عبر منيو QR ذكي، مع شاشات مطبخ KDS فورية وتحليلات مالية دقيقة دون أي عمولات على طلباتك.'
                                             : 'Empowering fine-dining establishments with flawless digital QR menus, chef-centric kitchen automation, and full executive financial control.' }}
                                     </p>
 
-                                    <!-- Key Pillars Grid (Pillars from Option B) -->
-                                    <div class="grid grid-cols-3 gap-1.5 sm:gap-2.5 py-1 sm:py-2.5 mb-2.5 sm:mb-6 text-center text-xs">
-                                        <div class="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all" :class="isDark ? 'bg-[#08080A]/60 border-amber-500/20' : 'bg-white/80 border-[#C5A059]/25 shadow-2xs'">
-                                            <span dir="ltr" class="font-black text-xs sm:text-base lg:text-lg block font-mono" :class="isDark ? 'text-amber-400' : 'text-[#8C6010]'">100%</span>
-                                            <span class="text-[8px] sm:text-[11px] block font-medium mt-0.5" :class="isDark ? 'text-stone-300' : 'text-stone-600'">{{ currentLocale === 'ar' ? 'أرباح بدون عمولة' : 'Zero Commission' }}</span>
-                                        </div>
-                                        <div class="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all" :class="isDark ? 'bg-[#08080A]/60 border-amber-500/20' : 'bg-white/80 border-[#C5A059]/25 shadow-2xs'">
-                                            <span dir="ltr" class="font-black text-xs sm:text-base lg:text-lg block font-mono" :class="isDark ? 'text-amber-400' : 'text-[#8C6010]'">-60%</span>
-                                            <span class="text-[8px] sm:text-[11px] block font-medium mt-0.5" :class="isDark ? 'text-stone-300' : 'text-stone-600'">{{ currentLocale === 'ar' ? 'زمن انتظار الطلب' : 'Wait Time' }}</span>
-                                        </div>
-                                        <div class="p-1.5 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all" :class="isDark ? 'bg-[#08080A]/60 border-amber-500/20' : 'bg-white/80 border-[#C5A059]/25 shadow-2xs'">
-                                            <span dir="ltr" class="font-black text-xs sm:text-base lg:text-lg block font-mono" :class="isDark ? 'text-amber-400' : 'text-[#8C6010]'">+35%</span>
-                                            <span class="text-[8px] sm:text-[11px] block font-medium mt-0.5" :class="isDark ? 'text-stone-300' : 'text-stone-600'">{{ currentLocale === 'ar' ? 'رفع متوسط الفاتورة' : 'Higher Spend' }}</span>
-                                        </div>
+                                    <!-- Calm Single-Line Trust Proof Strip -->
+                                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5 px-3.5 mb-5 sm:mb-7 rounded-2xl border text-[11px] sm:text-xs font-bold" :class="isDark ? 'bg-[#08080A]/55 border-amber-500/20 text-stone-200' : 'bg-white/80 border-[#C5A059]/30 text-stone-700 shadow-2xs'">
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="text-amber-500 font-black">✓</span>
+                                            <span>{{ currentLocale === 'ar' ? '0% عمولات طلبات' : '0% Commission' }}</span>
+                                        </span>
+                                        <span class="opacity-30 hidden sm:inline">•</span>
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="text-amber-500 font-black">⚡</span>
+                                            <span>{{ currentLocale === 'ar' ? 'وصول للمطبخ خلال 0.2 ثانية' : '0.2s Kitchen Sync' }}</span>
+                                        </span>
+                                        <span class="opacity-30 hidden sm:inline">•</span>
+                                        <span class="flex items-center gap-1.5">
+                                            <span class="text-amber-500 font-black">📈</span>
+                                            <span>{{ currentLocale === 'ar' ? '+35% متوسط الفاتورة' : '+35% Average Ticket' }}</span>
+                                        </span>
                                     </div>
 
-                                    <!-- Golden Action Buttons (Pill matching mockup, Calm Luxury) -->
-                                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-3">
+                                    <!-- Focused Action Buttons (2 Clean Actions) -->
+                                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                                         <button
                                             type="button"
-                                            class="w-full sm:w-auto px-4 sm:px-8 py-2.5 sm:py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#E8C265] to-[#B38728] text-stone-950 font-black text-xs sm:text-sm shadow-sm hover:shadow-md hover:shadow-amber-500/15 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                            class="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#BF953F] via-[#E8C265] to-[#B38728] text-stone-950 font-black text-xs sm:text-sm shadow-sm hover:shadow-md hover:shadow-amber-500/15 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                                             @click="isDemoModalOpen = true"
                                         >
-                                            <span>{{ currentLocale === 'ar' ? 'تدلّل - للمطاعم' : 'Tedallal - For Restaurants' }}</span>
+                                            <span>{{ currentLocale === 'ar' ? 'احجز تجربة مجانية لمطعمك' : 'Book Free Restaurant Demo' }}</span>
                                             <span class="text-stone-950">✦</span>
                                         </button>
                                         <a
-                                            href="/presentation"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-full border border-amber-500/50 hover:border-amber-400 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 hover:text-amber-200 text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition-all shadow-sm hover:shadow-amber-500/15 hover:scale-105 active:scale-95"
-                                            :class="!isDark && 'bg-amber-50/90 border-[#C5A059]/60 text-[#7A5208] hover:bg-amber-100'"
-                                            :title="currentLocale === 'ar' ? 'عرض الملف التَعريفي لمُلَّاك المطاعِم' : 'Restaurant Owner Pitch Deck'"
-                                        >
-                                            <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-                                            </svg>
-                                            <span>{{ currentLocale === 'ar' ? 'الملف التَعريفي لمُلَّاك المطاعِم' : 'Pitch Deck' }}</span>
-                                            <span class="text-xs">↗</span>
-                                        </a>
-                                        <a
-                                            href="#platform-mockups"
+                                            href="#experience-tour"
                                             :class="isDark ? 'border-white/20 text-stone-200 hover:bg-white/10' : 'border-stone-300 text-stone-900 bg-white/90 hover:bg-stone-100 shadow-xs'"
-                                            class="w-full sm:w-auto text-center px-4 sm:px-5 py-2 sm:py-3 rounded-full border text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                                            class="w-full sm:w-auto text-center px-5 sm:px-6 py-3 sm:py-3.5 rounded-full border text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                                         >
-                                            {{ currentLocale === 'ar' ? 'استكشف الواجهات الحية' : 'Explore Platform' }} ↓
+                                            {{ currentLocale === 'ar' ? 'استكشف التجربة الحية' : 'Explore Live Tour' }} ↓
                                         </a>
                                     </div>
                                 </div>
@@ -900,24 +855,63 @@ onUnmounted(() => {
         </section>
 
         <!-- ========================================================================= -->
-        <!-- 3. TEDALLAL EXQUISITE PLATFORM MOCKUP SHOWCASE (BENTO SUITE) -->
+        <!-- 3. UNIFIED INTERACTIVE EXPERIENCE TOUR (3 Progressive Disclosure Tabs) -->
         <!-- ========================================================================= -->
-        <section id="platform-mockups" class="relative py-12 lg:py-20 z-10">
+        <section id="experience-tour" class="relative py-12 lg:py-20 z-10">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <!-- Section Header -->
-                <div class="text-center max-w-3xl mx-auto mb-10">
+                <!-- Unified Tour Header -->
+                <div class="text-center max-w-3xl mx-auto mb-8">
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black tracking-widest uppercase mb-3 border" :class="isDark ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-amber-500/15 text-[#8C6010] border-[#C5A059]/40 shadow-xs'">
-                        {{ currentLocale === 'ar' ? 'الواجهات والمكونات الحية' : 'EXECUTIVE HARDWARE & SOFTWARE ECOSYSTEM' }}
+                        {{ currentLocale === 'ar' ? 'جولة تفاعلية حية' : 'INTERACTIVE PLATFORM TOUR' }}
                     </span>
                     <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black mb-3" :class="isDark ? 'text-white' : 'text-stone-900'">
-                        {{ currentLocale === 'ar' ? 'منظومة تدلّل المتكاملة من الصالة إلى المطبخ والإدارة' : 'Seamless Integration from Dining Room to Kitchen' }}
+                        {{ currentLocale === 'ar' ? 'اكتشف منظومة تدلّل في مكان واحد' : 'Experience Tedallal in One Place' }}
                     </h2>
-                    <div class="flex items-center justify-center gap-3 my-3">
-                        <div class="h-px w-12 bg-amber-500/50"></div>
-                        <span class="text-amber-400 text-sm">⚜️</span>
-                        <div class="h-px w-12 bg-amber-500/50"></div>
+                    <p :class="isDark ? 'text-stone-400' : 'text-stone-600 font-medium'" class="text-xs sm:text-sm max-w-xl mx-auto mb-6">
+                        {{ currentLocale === 'ar'
+                            ? 'تنقّل بين التبويبات لتجربة واجهات الطلب والمطبخ والمزايا التشغيلية دون إطالة الصفحة.'
+                            : 'Switch tabs to explore customer menus, kitchen operations, and loyalty growth tools.' }}
+                    </p>
+
+                    <!-- Clean 3-Tab Switcher -->
+                    <div class="inline-flex flex-wrap items-center justify-center p-1.5 rounded-2xl border backdrop-blur-md gap-1.5"
+                        :class="isDark ? 'glass-ultra' : 'glass-ultra shadow-sm'"
+                    >
+                        <button
+                            type="button"
+                            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer"
+                            :class="activeTourTab === 'operations'
+                                ? 'bg-gradient-to-r from-[#BF953F] to-[#B38728] text-stone-950 shadow-sm'
+                                : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-700 hover:bg-stone-100')"
+                            @click="activeTourTab = 'operations'"
+                        >
+                            🚀 {{ currentLocale === 'ar' ? 'الصالة والمطبخ والتحصيل' : 'Floor, KDS & POS' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer"
+                            :class="activeTourTab === 'menu'
+                                ? 'bg-gradient-to-r from-[#BF953F] to-[#B38728] text-stone-950 shadow-sm'
+                                : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-700 hover:bg-stone-100')"
+                            @click="activeTourTab = 'menu'"
+                        >
+                            🍽️ {{ currentLocale === 'ar' ? 'معرض المنيو الذكي' : 'Interactive Menu' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer"
+                            :class="activeTourTab === 'growth'
+                                ? 'bg-gradient-to-r from-[#BF953F] to-[#B38728] text-stone-950 shadow-sm'
+                                : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-700 hover:bg-stone-100')"
+                            @click="activeTourTab = 'growth'"
+                        >
+                            🎡 {{ currentLocale === 'ar' ? 'الولاء وأوضاع التشغيل' : 'Modes & Loyalty' }}
+                        </button>
                     </div>
                 </div>
+
+                <!-- TAB 1: OPERATIONS (Platform Mockups) -->
+                <div id="platform-mockups" v-show="activeTourTab === 'operations'">
 
                 <!-- TOP ROW: 3 Large Mockup Cards matching the user's design (LTR order: Phone -> KDS -> Graph) -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6" dir="ltr">
@@ -1163,35 +1157,10 @@ onUnmounted(() => {
                     </div>
 
                 </div>
-            </div>
-        </section>
-
-        <!-- ========================================================================= -->
-        <!-- 3. RESTORIA GRAND CULINARY SHOWCASE (معرض الأطباق الفاخر) -->
-        <!-- ========================================================================= -->
-        <section id="showcase" class="py-16 md:py-28 border-y relative z-10 transition-colors"
-            :class="isDark ? 'bg-[#08080A] border-amber-500/15' : 'bg-[#F5F0E6]/75 border-[#C5A059]/25'"
-        >
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <!-- Section Header with Restoria Royal Ornaments -->
-                <div class="text-center max-w-3xl mx-auto mb-12">
-                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black tracking-widest uppercase mb-3 border" :class="isDark ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-amber-500/15 text-[#8C6010] border-[#C5A059]/40 shadow-xs'">
-                        {{ currentLocale === 'ar' ? 'معرض التذوق والطهي الملكي' : 'HAUTE CUISINE EXHIBITION' }}
-                    </span>
-                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black mb-3" :class="isDark ? 'text-white' : 'text-stone-900'">
-                        {{ currentLocale === 'ar' ? 'قوائم أطباق فاخرة تُبهر الحواس وتزيد المبيعات' : 'Luxury Digital Menus That Captivate Diners' }}
-                    </h2>
-                    <div class="flex items-center justify-center gap-3 my-4">
-                        <div class="h-px w-12 bg-amber-500/50"></div>
-                        <span class="text-amber-400 text-sm">⚜️</span>
-                        <div class="h-px w-12 bg-amber-500/50"></div>
-                    </div>
-                    <p :class="isDark ? 'text-stone-400' : 'text-stone-600 font-medium'" class="text-sm sm:text-base max-w-xl mx-auto transition-colors">
-                        {{ currentLocale === 'ar'
-                            ? 'أضف لمطعمك تجربة بصرية شهية: صور أطباق عالية الوضوح، شارات توصية الشيف، واحتساب فوري بالعملة المحلية.'
-                            : 'Mouth-watering photography, chef signature badges, and live currency calculations in an ultra-luxurious grid.' }}
-                    </p>
                 </div>
+
+                <!-- TAB 2: INTERACTIVE CULINARY MENU SHOWCASE -->
+                <div id="showcase" v-show="activeTourTab === 'menu'">
 
                 <!-- Culinary Category Switcher Tabs -->
                 <div class="flex items-center justify-center mb-10 overflow-x-auto scrollbar-hide px-2">
@@ -1352,20 +1321,186 @@ onUnmounted(() => {
                         {{ currentLocale === 'ar' ? 'فعّل المنظومة لمطعمك ➔' : 'Activate for Your Restaurant ➔' }}
                     </button>
                 </div>
+                </div>
+
+                <!-- TAB 3: GROWTH, MODES & LOYALTY -->
+                <div id="bento" v-show="activeTourTab === 'growth'">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                        <!-- MODULE 1 (Col Span 2): Full Service vs Fast Casual -->
+                        <div class="md:col-span-2 rounded-3xl border p-6 sm:p-8 flex flex-col justify-between transition-all glass-ultra">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                    <span class="px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                                        {{ currentLocale === 'ar' ? 'مرونة تشغيلية تناسب نمط مطعمك' : 'Dual Operating Modes' }}
+                                    </span>
+                                    <div class="inline-flex p-1 rounded-xl border text-xs font-bold gap-1"
+                                        :class="isDark ? 'bg-stone-900 border-[rgba(226,196,133,0.18)]' : 'bg-stone-100 border-stone-200'"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="px-3 py-1 rounded-lg transition-all"
+                                            :class="selectedOperatingMode === 'postpaid' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-400'"
+                                            @click="selectedOperatingMode = 'postpaid'"
+                                        >
+                                            {{ currentLocale === 'ar' ? 'خدمة كاملة (دفع لاحق)' : 'Dine-In Tab' }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="px-3 py-1 rounded-lg transition-all"
+                                            :class="selectedOperatingMode === 'prepaid' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-400'"
+                                            @click="selectedOperatingMode = 'prepaid'"
+                                        >
+                                            {{ currentLocale === 'ar' ? 'وجبات سريعة (دفع مسبق)' : 'Fast-Casual' }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <h3 class="text-xl sm:text-2xl font-black mb-2" :class="isDark ? 'text-white' : 'text-stone-900'">
+                                    {{ selectedOperatingMode === 'postpaid'
+                                        ? (currentLocale === 'ar' ? 'نظام الخدمة الكاملة: فتح حساب طاولة وطلب متكرر' : 'Full-Service Dine-In: Open Tabs & Rounds')
+                                        : (currentLocale === 'ar' ? 'نظام الدفع السريع: تحصيل فوري عند الكاونتر قبل التجهيز' : 'Fast-Casual: Instant Payment Before Cooking') }}
+                                </h3>
+                                <p :class="isDark ? 'text-stone-400' : 'text-stone-600'" class="text-xs sm:text-sm mb-6 leading-relaxed">
+                                    {{ selectedOperatingMode === 'postpaid'
+                                        ? (currentLocale === 'ar' ? 'يجلس الزبائن، يطلبون مقبلات ثم وجبات رئيسية ثم حلويات، وتُجمع الفاتورة تلقائياً حتى المغادرة.' : 'Guests order multiple rounds over their visit, and the tab accumulates seamlessly until final checkout.')
+                                        : (currentLocale === 'ar' ? 'مثالي للكافيهات ومطاعم الوجبات السريعة: يدفع الزبون أولاً، وينطلق الطلب فوراً إلى شاشات المطبخ.' : 'Ideal for cafes and burger spots: pay first, then orders flow straight to kitchen preparation screens.') }}
+                                </p>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-3 pt-4 border-t border-[rgba(226,196,133,0.18)] text-center">
+                                <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
+                                    <span class="text-base font-black block text-amber-400">1</span>
+                                    <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
+                                        {{ currentLocale === 'ar' ? 'مسح QR' : 'Scan QR' }}
+                                    </span>
+                                </div>
+                                <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
+                                    <span class="text-base font-black block text-amber-400">2</span>
+                                    <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
+                                        {{ selectedOperatingMode === 'postpaid' ? (currentLocale === 'ar' ? 'تجهيز مباشر' : 'Direct Prep') : (currentLocale === 'ar' ? 'دفع فوري' : 'Quick Pay') }}
+                                    </span>
+                                </div>
+                                <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
+                                    <span class="text-base font-black block text-amber-400">3</span>
+                                    <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
+                                        {{ selectedOperatingMode === 'postpaid' ? (currentLocale === 'ar' ? 'سداد عند الخروج' : 'Pay at End') : (currentLocale === 'ar' ? 'استلام فوري' : 'Pick Up') }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MODULE 2 (Col Span 1): Lucky Wheel Loyalty -->
+                        <div class="rounded-3xl border p-6 flex flex-col justify-between transition-all glass-ultra">
+                            <div>
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-400 border border-rose-500/30 mb-3 inline-block">
+                                    {{ currentLocale === 'ar' ? 'برنامج ولاء تفاعلي' : 'Gamified Loyalty' }}
+                                </span>
+                                <h3 class="text-lg font-black mb-1" :class="isDark ? 'text-white' : 'text-stone-900'">
+                                    {{ currentLocale === 'ar' ? 'عجلة الحظ ومضاعفة الزيارات' : 'Lucky Wheel Rewards' }}
+                                </h3>
+                                <p :class="isDark ? 'text-stone-400' : 'text-stone-600'" class="text-xs mb-4 leading-relaxed">
+                                    {{ currentLocale === 'ar' ? 'كافئ زبائنك بعد إنهاء الطلب بفرصة تدوير العجلة لربح كوبون يضمن زيارتهم القادمة.' : 'Delight diners after checkout with a fun spin that delivers vouchers for their next visit.' }}
+                                </p>
+                            </div>
+
+                            <div class="p-4 rounded-2xl border text-center flex flex-col items-center justify-center my-2"
+                                :class="isDark ? 'bg-stone-900/50 border-[rgba(226,196,133,0.18)]' : 'bg-stone-50 border-stone-200'"
+                            >
+                                <div class="w-20 h-20 rounded-full border-4 border-amber-400 flex items-center justify-center mb-3 shadow-lg"
+                                    :class="luckyWheelSpinning ? 'animate-spin' : ''"
+                                >
+                                    <span class="text-2xl">🎡</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-xs active:scale-95 transition-all shadow-xs"
+                                    :disabled="luckyWheelSpinning"
+                                    @click="spinLuckyWheel"
+                                >
+                                    {{ luckyWheelSpinning ? 'جارٍ التدوير...' : (currentLocale === 'ar' ? 'جرّب التدوير الآن' : 'Spin Wheel') }}
+                                </button>
+                                <span v-if="luckyWheelWonVoucher" class="mt-2 text-[11px] font-black text-emerald-500">
+                                    🎁 كود الهدية: {{ luckyWheelWonVoucher }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- MODULE 3 (Col Span 1): Thermal Z-Report Printing -->
+                        <div class="rounded-3xl border p-6 flex flex-col justify-between transition-all glass-ultra">
+                            <div>
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-400 border border-blue-500/30 mb-3 inline-block">
+                                    {{ currentLocale === 'ar' ? 'محاسبة حرارية 80mm' : 'CPA 80mm Z-Report' }}
+                                </span>
+                                <h3 class="text-lg font-black mb-1" :class="isDark ? 'text-white' : 'text-stone-900'">
+                                    {{ currentLocale === 'ar' ? 'إغلاق الوردية (تقرير Z)' : 'End-of-Shift Z-Reports' }}
+                                </h3>
+                                <p :class="isDark ? 'text-stone-400' : 'text-stone-600'" class="text-xs mb-4 leading-relaxed">
+                                    {{ currentLocale === 'ar' ? 'طباعة تقرير الإغلاق الحراري 80mm بلمسة زر ومشاركته عبر واتساب مع مالك المطعم مباشرة.' : 'Instant 80mm thermal shift closing receipts with cash/card breakdown and 1-click WhatsApp export.' }}
+                                </p>
+                            </div>
+
+                            <div class="p-3 rounded-2xl border font-mono text-[11px] space-y-1"
+                                :class="isDark ? 'bg-stone-900 border-[rgba(226,196,133,0.18)] text-stone-300' : 'bg-amber-50/50 border-amber-200 text-stone-800'"
+                            >
+                                <div class="text-center pb-1 border-b border-stone-700/30 font-bold">
+                                    --- تقرير إغلاق الوردية (Z) ---
+                                </div>
+                                <div class="flex justify-between">
+                                    <span>إجمالي المبيعات:</span>
+                                    <span class="font-bold text-amber-500">{{ formatPrice(2450000) }} {{ currentCurrencySymbol }}</span>
+                                </div>
+                                <div class="flex justify-between text-[10px] text-stone-500">
+                                    <span>نقدي: 70% | شبكة: 30%</span>
+                                    <span>عدد الفواتير: 48</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MODULE 4 (Col Span 2): Kitchen Screen WakeLock -->
+                        <div class="md:col-span-2 rounded-3xl border p-6 sm:p-8 flex flex-col justify-between transition-all glass-ultra">
+                            <div>
+                                <span class="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 mb-3 inline-block">
+                                    {{ currentLocale === 'ar' ? 'تشغيل مستمر بدون انطفاء' : 'Screen Wake Lock API' }}
+                                </span>
+                                <h3 class="text-xl sm:text-2xl font-black mb-2" :class="isDark ? 'text-white' : 'text-stone-900'">
+                                    {{ currentLocale === 'ar' ? 'شاشات المطبخ لا تنطفئ أبداً طوال الوردية' : 'Kitchen Displays Never Sleep' }}
+                                </h3>
+                                <p :class="isDark ? 'text-stone-400' : 'text-stone-600'" class="text-xs sm:text-sm mb-4 leading-relaxed">
+                                    {{ currentLocale === 'ar'
+                                        ? 'يبقى تابلت الشيف والمطبخ مضاءً طوال الوردية بدون لمس الشاشة، مع اتصال دائم بالـ WebSockets وتنبيه صوتي بالرنين عند وصول كل طلب جديد.'
+                                        : 'Your kitchen tablets remain active continuously throughout shifts without sleep, with instant ring chimes on incoming orders.' }}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-[rgba(226,196,133,0.18)]">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-500 text-xs font-bold border border-emerald-500/30">
+                                    ⚡ {{ currentLocale === 'ar' ? 'مانع انطفاء الشاشة نشط' : 'Screen WakeLock Active' }}
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 text-amber-500 text-xs font-bold border border-amber-500/30">
+                                    🔔 {{ currentLocale === 'ar' ? 'تنبيه جرس صوتي للطلبات' : 'Sound Alerts Enabled' }}
+                                </span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
             </div>
         </section>
 
         <!-- ========================================================================= -->
         <!-- 4. THE FLOOR-TO-KITCHEN LIVE BRIDGE (من الصالة للمطبخ) -->
         <!-- ========================================================================= -->
-        <section id="floor-to-kitchen" class="py-16 md:py-28 relative z-10">
+        <section id="floor-to-kitchen" class="py-12 md:py-20 border-t relative z-10"
+            :class="isDark ? 'border-[rgba(226,196,133,0.15)]' : 'border-[#C5A059]/20'"
+        >
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <!-- Section Header -->
-                <div class="text-center max-w-3xl mx-auto mb-14">
+                <div class="text-center max-w-3xl mx-auto mb-10">
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black tracking-widest uppercase mb-3 border" :class="isDark ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-amber-500/15 text-[#8C6010] border-[#C5A059]/40 shadow-xs'">
                         {{ currentLocale === 'ar' ? 'دورة الطلب الذكية' : 'THE SEAMLESS WORKFLOW' }}
                     </span>
-                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black mb-3" :class="isDark ? 'text-white' : 'text-stone-900'">
+                    <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black mb-3" :class="isDark ? 'text-white' : 'text-stone-900'">
                         {{ currentLocale === 'ar' ? 'انسجام تام بين رواد الصالة وشيف المطبخ' : 'Floor to Kitchen in 0.2 Seconds' }}
                     </h2>
                     <p :class="isDark ? 'text-stone-400' : 'text-stone-600 font-medium'" class="text-sm max-w-xl mx-auto transition-colors">
@@ -1379,8 +1514,7 @@ onUnmounted(() => {
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
                     <!-- CARD 1: Dining QR Luxury Experience -->
-                    <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra"
-                    >
+                    <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra">
                         <div class="relative w-full aspect-[16/10] overflow-hidden">
                             <img
                                 src="/images/storyboard/scene_3_tedallal_qr_solution_1793695540137.jpg"
@@ -1401,17 +1535,16 @@ onUnmounted(() => {
                                     ? 'يتصفح الزبائن القائمة بأريحية، يحددون درجات الطهي والإضافات والملاحظات الخاصة، ويؤكدون الطلب بلمسة واحدة دون التلويح للنادل.'
                                     : 'Guests browse dish photography, set custom notes (e.g., extra sauce), and place orders without waiting for waitstaff.' }}
                             </p>
-                            <div class="flex items-center gap-2 text-xs font-bold text-amber-400">
+                            <div class="flex items-center gap-2 text-xs font-bold text-amber-500">
                                 <span>✓ دعم أجهزة iOS وأندرويد</span>
-                                <span class="text-stone-600">•</span>
+                                <span class="text-stone-500">•</span>
                                 <span>✓ بدون تحميل أي تطبيق</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- CARD 2: Executive Chef KDS Display -->
-                    <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra"
-                    >
+                    <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra">
                         <div class="relative w-full aspect-[16/10] overflow-hidden">
                             <img
                                 src="/images/storyboard/scene_4_kitchen_kds_automation_1793695563497.jpg"
@@ -1427,14 +1560,14 @@ onUnmounted(() => {
                             <h3 class="text-xl font-black mb-2" :class="isDark ? 'text-white' : 'text-stone-900'">
                                 {{ currentLocale === 'ar' ? 'تحضير دقيق وتوقيت قياسي للطلبات' : 'Clockwork Kitchen Precision' }}
                             </h3>
-                            <p class="text-xs sm:text-sm text-stone-400 leading-relaxed mb-4">
+                            <p :class="isDark ? 'text-stone-400' : 'text-stone-600'" class="text-xs sm:text-sm leading-relaxed mb-4">
                                 {{ currentLocale === 'ar'
                                     ? 'تظهر الطلبات بألوان متدرجة فور وصولها مع عداد زمني للتحضير، تنبيهات صوتية جرسية، وشاشة لا تنطفئ طوال الوردية.'
                                     : 'Tickets arrive categorized by color with elapsed timers, sound alerts, and continuous Screen WakeLock throughout shifts.' }}
                             </p>
-                            <div class="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                            <div class="flex items-center gap-2 text-xs font-bold text-emerald-500">
                                 <span>✓ رنين تنبيهي للطلبات الجديدة</span>
-                                <span class="text-stone-600">•</span>
+                                <span class="text-stone-500">•</span>
                                 <span>✓ شاشة لا تنطفئ (Wake Lock)</span>
                             </div>
                         </div>
@@ -1445,206 +1578,9 @@ onUnmounted(() => {
         </section>
 
         <!-- ========================================================================= -->
-        <!-- 5. ASYMMETRIC BENTO GRID (4 Power Modules) -->
+        <!-- 5. SINGLE-SLIDER COMMISSION SAVINGS CALCULATOR (ROI) -->
         <!-- ========================================================================= -->
-        <section id="bento" class="py-16 md:py-28 border-t relative z-10 transition-colors"
-            :class="isDark ? 'bg-[#08080A] border-[rgba(226,196,133,0.18)]' : 'bg-[#F5F0E6]/75 border-[#C5A059]/25'"
-        >
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <!-- Section Header -->
-                <div class="text-center max-w-3xl mx-auto mb-14">
-                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black tracking-widest uppercase mb-3 border" :class="isDark ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-amber-500/15 text-[#8C6010] border-[#C5A059]/40 shadow-xs'">
-                        {{ currentLocale === 'ar' ? 'هندسة المنظومة المتكاملة' : 'CORE CAPABILITIES' }}
-                    </span>
-                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black mb-3" :class="isDark ? 'text-white' : 'text-stone-900'">
-                        {{ currentLocale === 'ar' ? 'إدارة ذكية ومحاسبة حرارية بلا أخطاء' : 'Engineered for Flawless Operations' }}
-                    </h2>
-                </div>
-
-                <!-- 4 Bento Modules -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-                    <!-- MODULE 1 (Col Span 2): Full Service vs Fast Casual -->
-                    <div class="md:col-span-2 rounded-3xl border p-6 sm:p-8 flex flex-col justify-between transition-all"
-                        :class="isDark ? 'glass-ultra' : 'glass-ultra shadow-sm'"
-                    >
-                        <div>
-                            <div class="flex items-center justify-between mb-4">
-                                <span class="px-3 py-1 rounded-full text-xs font-black bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                                    {{ currentLocale === 'ar' ? 'مرونة تشغيلية تناسب نمط مطعمك' : 'Dual Operating Modes' }}
-                                </span>
-                                <!-- Mode Switcher Pill -->
-                                <div class="inline-flex p-1 rounded-xl border text-xs font-bold gap-1"
-                                    :class="isDark ? 'bg-stone-900 border-[rgba(226,196,133,0.18)]' : 'bg-stone-100 border-stone-200'"
-                                >
-                                    <button
-                                        type="button"
-                                        class="px-3 py-1 rounded-lg transition-all"
-                                        :class="selectedOperatingMode === 'postpaid' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-400'"
-                                        @click="selectedOperatingMode = 'postpaid'"
-                                    >
-                                        {{ currentLocale === 'ar' ? 'خدمة كاملة (دفع لاحق)' : 'Dine-In Tab' }}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="px-3 py-1 rounded-lg transition-all"
-                                        :class="selectedOperatingMode === 'prepaid' ? 'bg-amber-500 text-stone-950 font-black' : 'text-stone-400'"
-                                        @click="selectedOperatingMode = 'prepaid'"
-                                    >
-                                        {{ currentLocale === 'ar' ? 'وجبات سريعة (دفع مسبق)' : 'Fast-Casual' }}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <h3 class="text-xl sm:text-2xl font-black mb-2" :class="isDark ? 'text-white' : 'text-stone-900'">
-                                {{ selectedOperatingMode === 'postpaid'
-                                    ? (currentLocale === 'ar' ? 'نظام الخدمة الكاملة: فتح حساب طاولة وطلب متكرر' : 'Full-Service Dine-In: Open Tabs & Rounds')
-                                    : (currentLocale === 'ar' ? 'نظام الدفع السريع: تحصيل فوري عند الكاونتر قبل التجهيز' : 'Fast-Casual: Instant Payment Before Cooking') }}
-                            </h3>
-                            <p class="text-xs sm:text-sm text-stone-400 mb-6 leading-relaxed">
-                                {{ selectedOperatingMode === 'postpaid'
-                                    ? (currentLocale === 'ar' ? 'يجلس الزبائن، يطلبون مقبلات ثم وجبات رئيسية ثم حلويات، وتُجمع الفاتورة تلقائياً حتى المغادرة.' : 'Guests order multiple rounds over their visit, and the tab accumulates seamlessly until final checkout.')
-                                    : (currentLocale === 'ar' ? 'مثالي للكافيهات ومطاعم الوجبات السريعة: يدفع الزبون أولاً، وينطلق الطلب فوراً إلى شاشات المطبخ.' : 'Ideal for cafes and burger spots: pay first, then orders flow straight to kitchen preparation screens.') }}
-                            </p>
-                        </div>
-
-                        <!-- 3-Step Micro Workflow -->
-                        <div class="grid grid-cols-3 gap-3 pt-4 border-t border-[rgba(226,196,133,0.18)] text-center">
-                            <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
-                                <span class="text-base font-black block text-amber-400">1</span>
-                                <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
-                                    {{ currentLocale === 'ar' ? 'مسح QR' : 'Scan QR' }}
-                                </span>
-                            </div>
-                            <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
-                                <span class="text-base font-black block text-amber-400">2</span>
-                                <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
-                                    {{ selectedOperatingMode === 'postpaid' ? (currentLocale === 'ar' ? 'تجهيز مباشر' : 'Direct Prep') : (currentLocale === 'ar' ? 'دفع فوري' : 'Quick Pay') }}
-                                </span>
-                            </div>
-                            <div class="p-3 rounded-2xl" :class="isDark ? 'bg-stone-900/60' : 'bg-stone-50'">
-                                <span class="text-base font-black block text-amber-400">3</span>
-                                <span class="text-xs font-bold" :class="isDark ? 'text-stone-200' : 'text-stone-800'">
-                                    {{ selectedOperatingMode === 'postpaid' ? (currentLocale === 'ar' ? 'سداد عند الخروج' : 'Pay at End') : (currentLocale === 'ar' ? 'استلام فوري' : 'Pick Up') }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- MODULE 2 (Col Span 1): Lucky Wheel Loyalty -->
-                    <div class="rounded-3xl border p-6 flex flex-col justify-between transition-all"
-                        :class="isDark ? 'glass-ultra' : 'glass-ultra shadow-sm'"
-                    >
-                        <div>
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/10 text-rose-400 border border-rose-500/30 mb-3 inline-block">
-                                {{ currentLocale === 'ar' ? 'برنامج ولاء تفاعلي' : 'Gamified Loyalty' }}
-                            </span>
-                            <h3 class="text-lg font-black mb-1" :class="isDark ? 'text-white' : 'text-stone-900'">
-                                {{ currentLocale === 'ar' ? 'عجلة الحظ ومضاعفة الزيارات' : 'Lucky Wheel Rewards' }}
-                            </h3>
-                            <p class="text-xs text-stone-400 mb-4 leading-relaxed">
-                                {{ currentLocale === 'ar' ? 'كافئ زبائنك بعد إنهاء الطلب بفرصة تدوير العجلة لربح كوبون يضمن زيارتهم القادمة.' : 'Delight diners after checkout with a fun spin that delivers vouchers for their next visit.' }}
-                            </p>
-                        </div>
-
-                        <!-- Mini Interactive Wheel Graphic -->
-                        <div class="p-4 rounded-2xl border text-center flex flex-col items-center justify-center my-2"
-                            :class="isDark ? 'bg-stone-900/50 border-[rgba(226,196,133,0.18)]' : 'bg-stone-50 border-stone-200'"
-                        >
-                            <div class="w-20 h-20 rounded-full border-4 border-amber-400 flex items-center justify-center mb-3 shadow-lg"
-                                :class="luckyWheelSpinning ? 'animate-spin' : ''"
-                            >
-                                <span class="text-2xl">🎡</span>
-                            </div>
-                            <button
-                                type="button"
-                                class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-xs active:scale-95 transition-all shadow-xs"
-                                :disabled="luckyWheelSpinning"
-                                @click="spinLuckyWheel"
-                            >
-                                {{ luckyWheelSpinning ? 'جارٍ التدوير...' : (currentLocale === 'ar' ? 'جرّب التدوير الآن' : 'Spin Wheel') }}
-                            </button>
-                            <span v-if="luckyWheelWonVoucher" class="mt-2 text-[11px] font-black text-emerald-400">
-                                🎁 كود الهدية: {{ luckyWheelWonVoucher }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- MODULE 3 (Col Span 1): Thermal Z-Report Printing -->
-                    <div class="rounded-3xl border p-6 flex flex-col justify-between transition-all"
-                        :class="isDark ? 'glass-ultra' : 'glass-ultra shadow-sm'"
-                    >
-                        <div>
-                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-500/10 text-blue-400 border border-blue-500/30 mb-3 inline-block">
-                                {{ currentLocale === 'ar' ? 'محاسبة حرارية 80mm' : 'CPA 80mm Z-Report' }}
-                            </span>
-                            <h3 class="text-lg font-black mb-1" :class="isDark ? 'text-white' : 'text-stone-900'">
-                                {{ currentLocale === 'ar' ? 'إغلاق الوردية (تقرير Z)' : 'End-of-Shift Z-Reports' }}
-                            </h3>
-                            <p class="text-xs text-stone-400 mb-4 leading-relaxed">
-                                {{ currentLocale === 'ar' ? 'طباعة تقرير الإغلاق الحراري 80mm بلمسة زر ومشاركته عبر واتساب مع مالك المطعم مباشرة.' : 'Instant 80mm thermal shift closing receipts with cash/card breakdown and 1-click WhatsApp export.' }}
-                            </p>
-                        </div>
-
-                        <!-- Thermal Receipt Preview -->
-                        <div class="p-3 rounded-2xl border font-mono text-[11px] space-y-1"
-                            :class="isDark ? 'bg-stone-900 border-[rgba(226,196,133,0.18)] text-stone-300' : 'bg-amber-50/50 border-amber-200 text-stone-800'"
-                        >
-                            <div class="text-center pb-1 border-b border-stone-700/30 font-bold">
-                                --- تقرير إغلاق الوردية (Z) ---
-                            </div>
-                            <div class="flex justify-between">
-                                <span>إجمالي المبيعات:</span>
-                                <span class="font-bold text-amber-400">{{ formatPrice(2450000) }} {{ currentCurrencySymbol }}</span>
-                            </div>
-                            <div class="flex justify-between text-[10px] text-stone-400">
-                                <span>نقدي: 70% | شبكة: 30%</span>
-                                <span>عدد الفواتير: 48</span>
-                            </div>
-                            <div class="pt-1 text-center text-[10px] text-emerald-400 font-sans font-bold">
-                                📲 متوافق مع طابعات 80mm وإرسال الواتساب
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- MODULE 4 (Col Span 2): Kitchen Screen WakeLock -->
-                    <div class="md:col-span-2 rounded-3xl border p-6 sm:p-8 flex flex-col justify-between transition-all"
-                        :class="isDark ? 'glass-ultra' : 'glass-ultra shadow-sm'"
-                    >
-                        <div>
-                            <span class="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 mb-3 inline-block">
-                                {{ currentLocale === 'ar' ? 'تشغيل مستمر بدون انطفاء' : 'Screen Wake Lock API' }}
-                            </span>
-                            <h3 class="text-xl sm:text-2xl font-black mb-2" :class="isDark ? 'text-white' : 'text-stone-900'">
-                                {{ currentLocale === 'ar' ? 'شاشات المطبخ لا تنطفئ أبداً طوال الوردية' : 'Kitchen Displays Never Sleep' }}
-                            </h3>
-                            <p class="text-xs sm:text-sm text-stone-400 mb-4 leading-relaxed">
-                                {{ currentLocale === 'ar'
-                                    ? 'يبقى تابلت الشيف والمطبخ مضاءً طوال الوردية بدون لمس الشاشة، مع اتصال دائم بالـ WebSockets وتنبيه صوتي بالرنين عند وصول كل طلب جديد.'
-                                    : 'Your kitchen tablets remain active continuously throughout shifts without sleep, with instant ring chimes on incoming orders.' }}
-                            </p>
-                        </div>
-
-                        <!-- Live Status Indicators -->
-                        <div class="flex items-center gap-3 pt-4 border-t border-[rgba(226,196,133,0.18)]">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/30">
-                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                {{ currentLocale === 'ar' ? 'مانع انطفاء الشاشة نشط ⚡' : 'Screen WakeLock Active' }}
-                            </span>
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/10 text-amber-400 text-xs font-bold border border-amber-500/30">
-                                🔔 {{ currentLocale === 'ar' ? 'تنبيه جرس صوتي للطلبات' : 'Sound Alerts Enabled' }}
-                            </span>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </section>
-
-        <!-- ========================================================================= -->
-        <!-- 6. SINGLE-SLIDER COMMISSION SAVINGS CALCULATOR (ROI) -->
-        <!-- ========================================================================= -->
-        <section id="roi" class="py-16 md:py-28 relative z-10">
+        <section id="roi" class="py-12 md:py-20 relative z-10">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
                 <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-black tracking-widest uppercase mb-3 border" :class="isDark ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-amber-500/15 text-[#8C6010] border-[#C5A059]/40 shadow-xs'">
                     {{ currentLocale === 'ar' ? 'حاسبة استرداد الأرباح' : 'COMMISSION ROI CALCULATOR' }}
@@ -1739,13 +1675,6 @@ onUnmounted(() => {
                     </div>
                 </div>
             </div>
-        </section>
-
-        <!-- ========================================================================= -->
-        <!-- 6.5. INTERACTIVE ROI & SAVINGS CALCULATOR -->
-        <!-- ========================================================================= -->
-        <section class="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 relative z-10">
-            <RoiCalculator />
         </section>
 
         <!-- ========================================================================= -->
@@ -2154,7 +2083,8 @@ onUnmounted(() => {
     color: #8C6010 !important;
 }
 
-.light-mode-theme .text-emerald-400 {
+.light-mode-theme .text-emerald-400,
+.light-mode-theme .text-emerald-500 {
     color: #047857 !important;
 }
 
@@ -2212,18 +2142,31 @@ onUnmounted(() => {
 .light-mode-theme footer {
     background-color: #0E0E12 !important;
     border-top-color: rgba(197, 160, 89, 0.35) !important;
-    color: #A3A19C !important;
+    color: #D6D3D1 !important;
 }
 .light-mode-theme footer .text-white,
 .light-mode-theme footer .text-stone-900,
 .light-mode-theme footer p.font-black {
     color: #FBF8F5 !important;
 }
-.light-mode-theme footer a {
-    color: #C5A059 !important;
+.light-mode-theme footer .text-stone-300,
+.light-mode-theme footer .text-stone-400 {
+    color: #D6D3D1 !important;
 }
-.light-mode-theme footer a:hover {
-    color: #E6C875 !important;
+.light-mode-theme footer .bg-stone-900 {
+    background-color: #18181B !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+.light-mode-theme footer .text-emerald-400 {
+    color: #34D399 !important;
+}
+.light-mode-theme footer a:not([href*="wa.me"]),
+.light-mode-theme footer button {
+    color: #E2C485 !important;
+}
+.light-mode-theme footer a:not([href*="wa.me"]):hover,
+.light-mode-theme footer button:hover {
+    color: #F6DFA4 !important;
 }
 
 /* 7. Action Secondary Buttons */

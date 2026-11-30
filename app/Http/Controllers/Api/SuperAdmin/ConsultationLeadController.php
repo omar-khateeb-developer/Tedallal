@@ -128,6 +128,8 @@ class ConsultationLeadController extends ApiController
             'plan' => 'pro',
             'currency' => 'SYP',
             'status' => 'active',
+            'is_trial' => true,
+            'grace_hours' => 72,
             'subscription_expires_at' => now()->addDays(30),
         ]);
 

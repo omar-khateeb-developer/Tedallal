@@ -6,6 +6,7 @@ import BackupManagerPanel from '@/Components/SuperAdmin/BackupManagerPanel.vue';
 import MaintenancePanel from '@/Components/SuperAdmin/MaintenancePanel.vue';
 import PlatformWhatsAppAiPanel from '@/Components/SuperAdmin/PlatformWhatsAppAiPanel.vue';
 import PromoDiagnosticsPanel from '@/Components/SuperAdmin/PromoDiagnosticsPanel.vue';
+import SubscriptionManagerModal from '@/Components/SuperAdmin/SubscriptionManagerModal.vue';
 import axios from 'axios';
 
 const restaurants = ref<any[]>([]);
@@ -332,6 +333,50 @@ const createRestaurant = async () => {
 };
 
 const leadsStats = ref<any>(null);
+const subscriptionOverview = ref<any>(null);
+const runningLifecycle = ref(false);
+const lifecycleFeedback = ref('');
+const selectedSubscriptionRestaurant = ref<any>(null);
+const showSubscriptionModal = ref(false);
+
+const fetchSubscriptionOverview = async () => {
+    try {
+        const response = await axios.get('/api/super-admin/subscriptions/overview');
+        subscriptionOverview.value = response.data.data;
+    } catch (e) {
+        console.error('Failed to fetch subscription overview');
+    }
+};
+
+const openSubscriptionModal = (restaurant: any) => {
+    selectedSubscriptionRestaurant.value = restaurant;
+    showSubscriptionModal.value = true;
+};
+
+const handleSubscriptionUpdated = async () => {
+    await Promise.all([fetchRestaurants(), fetchStats(), fetchSubscriptionOverview()]);
+    if (selectedSubscriptionRestaurant.value?.id) {
+        const updated = restaurants.value.find((r) => r.id === selectedSubscriptionRestaurant.value.id);
+        if (updated) {
+            selectedSubscriptionRestaurant.value = updated;
+        }
+    }
+};
+
+const triggerLifecycleRun = async () => {
+    runningLifecycle.value = true;
+    lifecycleFeedback.value = '';
+    try {
+        const { data } = await axios.post('/api/super-admin/subscriptions/run-lifecycle');
+        const s = data.data;
+        lifecycleFeedback.value = `فُحص ${s.checked} مطعماً: تم إرسال ${s.dispatched} رسالة مستحقة، وتخطي ${s.skipped}، وفشل ${s.failed}.`;
+        await fetchSubscriptionOverview();
+    } catch (e: any) {
+        lifecycleFeedback.value = e.response?.data?.message || 'تعذر تشغيل دورة التذكيرات الآن.';
+    } finally {
+        runningLifecycle.value = false;
+    }
+};
 
 const fetchLeadsStats = async () => {
     try {
@@ -346,6 +391,7 @@ onMounted(() => {
     fetchStats();
     fetchRestaurants();
     fetchLeadsStats();
+    fetchSubscriptionOverview();
 });
 </script>
 
@@ -417,6 +463,64 @@ onMounted(() => {
                                     <span class="text-xl">📋</span>
                                 </div>
                             </Link>
+                        </div>
+
+                        <!-- Subscription Command Center Strip -->
+                        <div v-if="subscriptionOverview" class="mb-6 rounded-2xl border border-amber-200/80 dark:border-amber-800/40 bg-gradient-to-l from-amber-50/70 via-white to-emerald-50/40 dark:from-slate-900 dark:via-[#0a0f1d] dark:to-emerald-950/20 p-4 shadow-2xs">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div>
+                                    <h4 class="text-sm font-black text-gray-900 dark:text-white flex items-center gap-2">
+                                        <span>💳 مركز إدارة الاشتراكات والتذكير الذكي</span>
+                                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                            فترة سماح 72 ساعة • إرسال يومي 11:00 ص
+                                        </span>
+                                    </h4>
+                                    <p v-if="lifecycleFeedback" class="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">
+                                        ✅ {{ lifecycleFeedback }}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="triggerLifecycleRun"
+                                    :disabled="runningLifecycle"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-2xs disabled:opacity-50 transition"
+                                >
+                                    <span>🔔</span>
+                                    <span>{{ runningLifecycle ? 'جاري الفحص والإرسال...' : 'تشغيل تذكيرات الواتساب المستحقة الآن' }}</span>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">مدفوع نشط</p>
+                                    <p class="text-lg font-black text-emerald-600">{{ subscriptionOverview.counts?.active_paid ?? 0 }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">تجريبي (Trial)</p>
+                                    <p class="text-lg font-black text-blue-600">{{ subscriptionOverview.counts?.trial ?? 0 }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">قارب على الانتهاء</p>
+                                    <p class="text-lg font-black text-amber-600">{{ subscriptionOverview.counts?.expiring_soon ?? 0 }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">فترة سماح 72س</p>
+                                    <p class="text-lg font-black text-orange-600">{{ subscriptionOverview.counts?.grace_period ?? 0 }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">موقوف / منتهي</p>
+                                    <p class="text-lg font-black text-rose-600">{{ subscriptionOverview.counts?.suspended ?? 0 }}</p>
+                                </div>
+                                <div class="rounded-xl bg-white dark:bg-slate-900/80 border border-gray-200 dark:border-slate-800 p-2.5">
+                                    <p class="text-[11px] text-gray-500">تحصيل هذا الشهر ({{ subscriptionOverview.total_payments_this_month ?? 0 }} دفعة)</p>
+                                    <p class="text-xs font-black text-amber-700 dark:text-amber-400 truncate mt-1">
+                                        {{
+                                            Object.keys(subscriptionOverview.monthly_collected || {}).length
+                                                ? Object.entries(subscriptionOverview.monthly_collected).map(([c, v]) => `${Number(v).toLocaleString()} ${c}`).join(' | ')
+                                                : '0'
+                                        }}
+                                    </p>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Restaurant List Header + Add Button -->
@@ -1178,19 +1282,26 @@ onMounted(() => {
                                     <td class="p-3 border text-center">
                                         <div class="flex flex-col items-center gap-1">
                                             <span
-                                                v-if="restaurant.is_expired"
-                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300"
-                                                title="انتهت فترة الاشتراك"
+                                                v-if="restaurant.is_in_grace_period"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-900 border border-orange-300"
+                                                :title="`مهلة سماح حتى: ${restaurant.grace_ends_at || ''}`"
                                             >
-                                                <span>⚠️ منتهي</span>
+                                                <span>🛡️ سماح ({{ restaurant.grace_hours_remaining }}س)</span>
+                                            </span>
+                                            <span
+                                                v-else-if="restaurant.is_hard_expired || restaurant.is_expired"
+                                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300"
+                                                title="انتهت فترة الاشتراك والسماح"
+                                            >
+                                                <span>⚠️ موقوف</span>
                                             </span>
                                             <span
                                                 v-else-if="restaurant.days_remaining !== null"
                                                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
-                                                :class="restaurant.days_remaining <= 7 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'"
+                                                :class="restaurant.days_remaining <= 7 ? 'bg-amber-100 text-amber-900 border border-amber-300' : (restaurant.is_trial ? 'bg-blue-100 text-blue-900 border border-blue-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300')"
                                                 :title="`ينتهي في: ${restaurant.subscription_expires_at || ''}`"
                                             >
-                                                <span>باقي {{ restaurant.days_remaining }} يوم</span>
+                                                <span>{{ restaurant.is_trial ? '🧪 تجريبي: ' : '' }}باقي {{ restaurant.days_remaining }} يوم</span>
                                             </span>
                                             <span
                                                 v-else
@@ -1199,13 +1310,21 @@ onMounted(() => {
                                                 <span>♾️ مفتوح / دائم</span>
                                             </span>
 
-                                            <div class="flex items-center gap-1 mt-1 text-[11px]">
+                                            <div class="flex flex-wrap items-center justify-center gap-1 mt-1 text-[11px]">
+                                                <button
+                                                    type="button"
+                                                    @click="openSubscriptionModal(restaurant)"
+                                                    class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 transition text-[10px]"
+                                                    title="تجديد، تسجيل دفعة، وإرسال تذكير واتساب"
+                                                >
+                                                    💳 إدارة وواتساب
+                                                </button>
                                                 <button
                                                     @click="extendSubscription(restaurant, 30)"
                                                     class="px-1.5 py-0.5 rounded bg-gray-100 hover:bg-emerald-100 hover:text-emerald-800 text-gray-600 font-semibold border transition text-[10px]"
                                                     title="تمديد 30 يوماً إضافية"
                                                 >
-                                                    +30 يوم
+                                                    +30
                                                 </button>
                                                 <button
                                                     @click="extendSubscription(restaurant, 365)"
@@ -1301,6 +1420,16 @@ onMounted(() => {
                                                     <span>مخطط الصالة الذكي</span>
                                                 </span>
                                             </label>
+
+                                            <div v-if="subscriptionOverview?.metrics_by_restaurant?.[restaurant.id]" class="mt-1 pt-1.5 border-t border-gray-100 text-[11px] flex items-center justify-between gap-2">
+                                                <span class="text-gray-500">استغلال الباقة:</span>
+                                                <span
+                                                    class="font-black px-1.5 py-0.5 rounded"
+                                                    :class="subscriptionOverview.metrics_by_restaurant[restaurant.id].utilization_score >= 70 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'"
+                                                >
+                                                    {{ subscriptionOverview.metrics_by_restaurant[restaurant.id].utilization_score }}%
+                                                </span>
+                                            </div>
                                         </div>
                                     </td>
                                     <td class="p-3 border" dir="ltr">{{ restaurant.phone }}</td>
@@ -1321,5 +1450,12 @@ onMounted(() => {
                 </div>
             </div>
         </div>
+
+        <SubscriptionManagerModal
+            :open="showSubscriptionModal"
+            :restaurant="selectedSubscriptionRestaurant"
+            @close="showSubscriptionModal = false"
+            @updated="handleSubscriptionUpdated"
+        />
     </AuthenticatedLayout>
 </template>

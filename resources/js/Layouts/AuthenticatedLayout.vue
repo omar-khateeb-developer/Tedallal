@@ -19,6 +19,13 @@ const restaurant = computed(() => (page.props.auth as any)?.restaurant);
 const userRole = computed(() => user.value?.role);
 const roleLabel = computed(() => user.value?.role_label);
 
+const subscriptionRenewalUrl = computed(() => {
+    const raw = String((page.props as any)?.platformWhatsapp || '963947064593').replace(/\D/g, '');
+    const restName = restaurant.value?.name || 'مطعمنا';
+    const text = encodeURIComponent(`مرحباً فريق تدلّل، أرغب في تجديد اشتراك "${restName}"`);
+    return `https://wa.me/${raw}?text=${text}`;
+});
+
 function readInitialWhatsappWarnDismissed(restaurantId?: number): boolean {
     try {
         return Boolean(
@@ -352,8 +359,11 @@ onMounted(() => {
                                                 </div>
                                                 <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                                                     <span>{{ restaurant.type === 'prepaid' ? 'دفع مسبق' : 'دفع لاحق' }}</span>
-                                                    <span v-if="restaurant.is_expired" class="text-rose-600 font-bold">⚠️ منتهي</span>
-                                                    <span v-else-if="restaurant.days_remaining !== null" class="text-emerald-600 font-bold">باقي {{ restaurant.days_remaining }} يوم</span>
+                                                    <span v-if="restaurant.is_in_grace_period" class="text-amber-600 font-bold">🛡️ سماح ({{ restaurant.grace_hours_remaining }}س)</span>
+                                                    <span v-else-if="restaurant.is_expired" class="text-rose-600 font-bold">⚠️ منتهي</span>
+                                                    <span v-else-if="restaurant.days_remaining !== null" class="text-emerald-600 font-bold">
+                                                        {{ restaurant.is_trial ? '🧪 تجريبي: ' : 'باقي ' }}{{ restaurant.days_remaining }} يوم
+                                                    </span>
                                                     <span v-else class="text-blue-600 font-bold">♾️ دائم</span>
                                                 </div>
                                             </div>
@@ -583,6 +593,45 @@ onMounted(() => {
             <!-- Page Content -->
             <main>
                 <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8 space-y-3">
+                    <!-- Subscription Grace Period / Expiry Warning Banner -->
+                    <div
+                        v-if="userRole === 'admin' && restaurant && (restaurant.is_in_grace_period || (restaurant.days_remaining !== null && restaurant.days_remaining <= 3))"
+                        class="rounded-2xl border px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        :class="restaurant.is_in_grace_period
+                            ? 'border-rose-500/50 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-100'
+                            : 'border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100'"
+                        dir="rtl"
+                    >
+                        <div class="flex items-start gap-2.5 text-xs sm:text-sm font-bold leading-relaxed">
+                            <span class="text-lg shrink-0">{{ restaurant.is_in_grace_period ? '🛡️' : '⏳' }}</span>
+                            <div>
+                                <div v-if="restaurant.is_in_grace_period" class="font-black text-rose-700 dark:text-rose-300">
+                                    فترة السماح المجانية فعّالة — متبقي {{ restaurant.grace_hours_remaining }} ساعة
+                                </div>
+                                <div v-else class="font-black text-amber-800 dark:text-amber-300">
+                                    اشتراك باقة {{ restaurant.plan_label }} يوشك على الانتهاء (باقي {{ restaurant.days_remaining }} يوم)
+                                </div>
+                                <p class="text-xs font-semibold opacity-90">
+                                    {{ restaurant.is_in_grace_period
+                                        ? 'حرصاً على استمرار خدمة ضيوفكم، النظام يعمل الآن ضمن مهلة الـ 72 ساعة. يرجى التجديد قبل انتهاء المهلة.'
+                                        : 'جدد اشتراكك الآن للحفاظ على منيو الطاولات والمطبخ وبيانات عملائك دون انقطاع.' }}
+                                </p>
+                            </div>
+                        </div>
+                        <a
+                            :href="subscriptionRenewalUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap shrink-0 transition shadow-sm"
+                            :class="restaurant.is_in_grace_period
+                                ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                                : 'bg-amber-600 hover:bg-amber-500 text-white'"
+                        >
+                            <span>💬 تجديد عبر واتساب</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+
                     <!-- Urgent Alert: Guest OTP failed because restaurant WhatsApp is not linked -->
                     <div
                         v-if="userRole === 'admin' && restaurant && whatsappOtpAlert"

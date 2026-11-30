@@ -33,8 +33,8 @@ class EnsureRestaurantIsActive
                     $request->session()->regenerateToken();
                 }
 
-                $msg = $user->restaurant->isExpired()
-                    ? 'عذراً، انتهت صلاحية اشتراك هذا المطعم. يرجى التواصل مع إدارة المنصة للتجديد.'
+                $msg = $user->restaurant->isHardExpired()
+                    ? 'عذراً، انتهت صلاحية اشتراك هذا المطعم وفترة السماح (' . $user->restaurant->graceHours() . ' ساعة). يرجى التواصل مع إدارة تدلّل عبر واتساب للتجديد الفوري واستعادة التشغيل.'
                     : 'عذراً، هذا المطعم مُعطّل حالياً من قبل الإدارة.';
 
                 if ($request->wantsJson() || $request->is('api/*')) {

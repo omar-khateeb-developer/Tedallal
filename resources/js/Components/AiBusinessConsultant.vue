@@ -270,36 +270,30 @@ function formatText(text: string): string {
         <button
             type="button"
             @click="toggleChat"
-            class="group relative inline-flex items-center gap-2 px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-full border shadow-xl transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer select-none ring-2"
+            class="group relative inline-flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full border shadow-lg transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer select-none"
             :class="[
                 isOpen
-                    ? (isDark ? 'bg-stone-900 border-amber-400 text-amber-300 ring-amber-400/40 shadow-amber-500/20' : 'bg-stone-900 border-[#C5A059] text-amber-300 ring-amber-500/30')
-                    : 'bg-gradient-to-r from-[#BF953F] via-[#F3D784] to-[#B38728] hover:from-[#CFA54F] hover:via-[#FFE294] hover:to-[#C39738] text-stone-950 border-amber-200/90 ring-amber-400/40 shadow-amber-500/35'
+                    ? (isDark ? 'bg-stone-900 border-amber-400 text-amber-300' : 'bg-stone-900 border-[#C5A059] text-amber-300')
+                    : 'bg-gradient-to-r from-[#BF953F] via-[#F3D784] to-[#B38728] hover:from-[#CFA54F] hover:via-[#FFE294] hover:to-[#C39738] text-stone-950 border-amber-200/90 shadow-amber-500/25'
             ]"
-            :title="isOpen ? 'إغلاق مستشار تدلّل الذكي' : 'تدلّل مع مستشارنا الذكي 🤖'"
+            :title="isOpen ? 'إغلاق مستشار تدلّل الذكي' : 'مستشار تدلّل الذكي'"
         >
-            <!-- Ambient Golden Radiant Pulse Halo -->
-            <span class="absolute -inset-1 rounded-full bg-gradient-to-r from-amber-400/40 via-amber-300/30 to-amber-500/40 blur-md pointer-events-none group-hover:opacity-100 opacity-75 transition-opacity"></span>
-
-            <!-- Official Royal Animated Emblem Thumbnail -->
-            <div class="relative w-5 h-5 sm:w-6 sm:h-6 shrink-0 filter drop-shadow-xs">
-                <ApplicationLogo variant="emblem" :animated="true" class="w-full h-full" />
+            <!-- Official Royal Emblem Thumbnail -->
+            <div class="relative w-5 h-5 shrink-0">
+                <ApplicationLogo variant="emblem" :animated="false" class="w-full h-full" />
             </div>
 
-            <!-- Pulsing AI Active Dot -->
-            <span class="relative flex h-2 w-2 sm:h-2.5 sm:w-2.5 shrink-0">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60" :class="isOpen ? 'bg-amber-400' : 'bg-stone-950'"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 sm:h-2.5 sm:w-2.5" :class="isOpen ? 'bg-amber-400' : 'bg-stone-950'"></span>
-            </span>
+            <!-- Active Dot -->
+            <span class="relative inline-flex rounded-full h-2 w-2 shrink-0" :class="isOpen ? 'bg-amber-400' : 'bg-emerald-600'"></span>
 
             <!-- Label -->
-            <div class="flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-black tracking-wide">
-                <span>{{ locale === 'ar' ? 'تدلّل مع مستشارنا الذكي 🤖' : 'Consult Tedallal AI 🤖' }}</span>
+            <div class="flex items-center text-xs font-black tracking-wide whitespace-nowrap">
+                <span>{{ locale === 'ar' ? 'المستشار الذكي' : 'Tedallal AI' }}</span>
             </div>
 
             <!-- Toggle Icon -->
             <span
-                class="text-xs font-bold transition-transform duration-300 opacity-80 group-hover:opacity-100 shrink-0"
+                class="text-[11px] font-bold transition-transform duration-300 opacity-80 group-hover:opacity-100 shrink-0"
                 :class="isOpen ? 'rotate-180 text-amber-300' : 'text-stone-950'"
             >
                 {{ isOpen ? '✕' : '✦' }}

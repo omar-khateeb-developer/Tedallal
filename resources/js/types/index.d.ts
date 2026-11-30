@@ -28,7 +28,14 @@ export type PageProps<
             features?: Record<string, any>;
             subscription_expires_at?: string | null;
             days_remaining?: number | null;
+            hours_remaining?: number | null;
             is_expired?: boolean;
+            is_trial?: boolean;
+            is_in_grace_period?: boolean;
+            is_hard_expired?: boolean;
+            grace_hours_remaining?: number;
+            grace_ends_at?: string | null;
+            subscription_status?: 'trial' | 'active' | 'expiring_soon' | 'grace_period' | 'suspended' | 'unlimited' | string;
             whatsapp_status?: string;
             whatsapp_phone?: string | null;
             whatsapp_otp_alert?: {
@@ -39,4 +46,5 @@ export type PageProps<
         };
     };
     restaurantId?: number;
+    platformWhatsapp?: string;
 };

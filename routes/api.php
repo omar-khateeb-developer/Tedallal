@@ -153,6 +153,14 @@ Route::prefix('super-admin')->middleware(['auth:sanctum', EnsureUserHasRole::cla
     Route::get('restaurants', [\App\Http\Controllers\Api\SuperAdmin\RestaurantController::class, 'index']);
     Route::post('restaurants', [\App\Http\Controllers\Api\SuperAdmin\RestaurantController::class, 'store']);
     Route::patch('restaurants/{restaurant}', [\App\Http\Controllers\Api\SuperAdmin\RestaurantController::class, 'update']);
+
+    // إدارة الاشتراكات والفواتير وتذكيرات الواتساب
+    Route::get('subscriptions/overview', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'overview']);
+    Route::post('subscriptions/run-lifecycle', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'runLifecycle']);
+    Route::get('restaurants/{restaurant}/subscription', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'show']);
+    Route::post('restaurants/{restaurant}/subscription/renew', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'renew']);
+    Route::post('restaurants/{restaurant}/subscription/preview-message', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'previewMessage']);
+    Route::post('restaurants/{restaurant}/subscription/send-message', [\App\Http\Controllers\Api\SuperAdmin\SubscriptionController::class, 'sendMessage']);
     Route::get('users', [\App\Http\Controllers\Api\SuperAdmin\UserController::class, 'index']);
     Route::post('users', [\App\Http\Controllers\Api\SuperAdmin\UserController::class, 'store']);
     Route::patch('users/{user}', [\App\Http\Controllers\Api\SuperAdmin\UserController::class, 'update']);
