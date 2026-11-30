@@ -20,7 +20,7 @@ const restaurantLabel = props.restaurantName.trim().startsWith('مطعم')
 const { viewportBackdropStyle } = useVisualViewportModal(isOpen);
 
 // ================= DRAGGABLE + MAGNETIC EDGE-SNAP STATE =================
-const POS_STORAGE_KEY = 'tedallal_ai_waiter_pos';
+const POS_STORAGE_KEY = 'tedallal_ai_waiter_pos_v2';
 const DRAG_THRESHOLD_PX = 8;
 
 const fabRef = ref<HTMLElement | null>(null);
@@ -37,17 +37,22 @@ let activePointerId: number | null = null;
 
 function getSafeBounds() {
     const rootRem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const edgeMargin = Math.round(rootRem * 1.0);
-    const minY = Math.round(rootRem * 5.0);
+    const edgeMargin = Math.round(rootRem * 0.875);
+    const vw = document.documentElement.clientWidth || window.innerWidth || 390;
+    const vh = document.documentElement.clientHeight || window.innerHeight || 844;
+
+    // إبقاء الزر داخل عمود المنيو على الشاشات الكبيرة ومنعه من تغطية الترويسة والبحث
+    const columnWidth = Math.min(vw, 672);
+    const columnLeft = Math.floor((vw - columnWidth) / 2);
+    const minY = Math.max(Math.round(vh * 0.45), Math.round(rootRem * 16));
     const bottomReserved = props.hasCartBar ? Math.round(rootRem * 5.75) : Math.round(rootRem * 1.0);
 
-    const vw = window.innerWidth || 390;
-    const vh = window.innerHeight || 844;
-    const btnW = fabRef.value?.offsetWidth || Math.round(rootRem * 9.5);
+    const rectW = fabRef.value?.getBoundingClientRect().width;
+    const btnW = rectW ? Math.ceil(rectW) : Math.round(rootRem * 8.5);
     const btnH = fabRef.value?.offsetHeight || Math.round(rootRem * 2.75);
 
-    const minX = edgeMargin;
-    const maxX = Math.max(edgeMargin, vw - edgeMargin - btnW);
+    const minX = columnLeft + edgeMargin;
+    const maxX = Math.max(minX, columnLeft + columnWidth - edgeMargin - btnW);
     const maxY = Math.max(minY, vh - bottomReserved - btnH);
 
     return { minX, maxX, minY, maxY, vw, btnW };

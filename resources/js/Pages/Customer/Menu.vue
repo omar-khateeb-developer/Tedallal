@@ -228,6 +228,55 @@ const visibleItems = computed<MenuItem[]>(() => {
     return items;
 });
 
+const timeGreeting = computed(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) {
+        return { icon: '☀️', label: 'صباح الخير' };
+    }
+    if (hour >= 12 && hour < 17) {
+        return { icon: '🍽️', label: 'طاب يومكم' };
+    }
+    return { icon: '✨', label: 'مساء الخير' };
+});
+
+const featuredHighlights = computed<MenuItem[]>(() => {
+    const unique: (MenuItem & { catId: number })[] = [];
+    const seen = new Set<number>();
+    for (const cat of props.categories) {
+        for (const item of (cat.active_items ?? [])) {
+            if (!seen.has(item.id)) {
+                seen.add(item.id);
+                unique.push({ ...item, category_name: cat.name, catId: cat.id });
+            }
+        }
+    }
+    if (unique.length < 3) {
+        return [];
+    }
+
+    // أولوية للعروض المخصومة، ثم انتقاء صنف بارز مختلف من كل قسم لمنع التكرار مع بداية الشبكة
+    const offers = unique.filter((item) => getOfferInfo(item).hasOffer);
+    const picked: MenuItem[] = [...offers];
+    const pickedIds = new Set(picked.map((i) => i.id));
+    const usedCats = new Set<number>();
+
+    const firstCatId = props.categories[0]?.id;
+    const firstCatTopTwo = new Set((props.categories[0]?.active_items ?? []).slice(0, 2).map((i) => i.id));
+
+    for (const item of unique) {
+        if (picked.length >= 5) break;
+        if (pickedIds.has(item.id) || usedCats.has(item.catId)) continue;
+        if (item.catId === firstCatId && firstCatTopTwo.has(item.id)) continue;
+        if (getDishBadge(item, 1) || props.categories.length >= 3) {
+            picked.push(item);
+            pickedIds.add(item.id);
+            usedCats.add(item.catId);
+        }
+    }
+
+    return picked.slice(0, 5);
+});
+
 async function refreshCartSummary() {
     try {
         const { data } = await axios.get('/api/public/cart');
@@ -561,7 +610,7 @@ onUnmounted(() => {
 <template>
     <Head :title="restaurant.name" />
 
-    <CustomerLayout :navbar-image="restaurant.navbar_image" :logo="restaurant.logo">
+    <CustomerLayout :navbar-image="restaurant.navbar_image" :logo="restaurant.logo" :hide-banner="true" :flush-top="true">
         <template #title>
             <h1 class="text-lg font-bold text-stone-900 dark:text-white">{{ restaurant.name }}</h1>
             <p
@@ -608,6 +657,64 @@ onUnmounted(() => {
                 </button>
             </div>
         </template>
+
+        <!-- هيدر الضيافة التفاعلي مع شريط بحث عائم متقاطع مع الحافة المنحنية -->
+        <section class="-mx-4 sm:mx-0 sm:mt-3 mb-3 sm:rounded-3xl sm:overflow-hidden sm:shadow-sm">
+            <div
+                class="relative overflow-hidden px-4 pt-4 pb-10 bg-cover bg-center"
+                :style="restaurant.navbar_image ? { backgroundImage: `url(${restaurant.navbar_image})` } : undefined"
+                :class="!restaurant.navbar_image ? 'bg-gradient-to-br from-amber-800 via-amber-900 to-stone-900 dark:from-stone-900 dark:via-amber-950/85 dark:to-[#060913]' : ''"
+            >
+                <div class="absolute inset-0 bg-gradient-to-b from-stone-900/55 via-stone-900/40 to-stone-950/65 dark:from-stone-950/70 dark:via-stone-950/55 dark:to-[#060913]/90 backdrop-blur-[1px]"></div>
+                <div class="relative z-10 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/25 border border-amber-300/45 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 backdrop-blur-md">
+                            <span>{{ timeGreeting.icon }}</span>
+                            <span>{{ timeGreeting.label }}</span>
+                        </span>
+                        <p class="mt-1.5 text-sm sm:text-base font-extrabold text-white drop-shadow-sm">
+                            ضيافة مختارة على ذوقكم
+                        </p>
+                        <p class="mt-0.5 text-[11px] text-stone-100/90 font-medium">
+                            {{ isTakeawayPoint ? 'طلب سفري سريع التحضير بلمسة واحدة' : 'اطلبوا من الطاولة بلمسة واحدة دون انتظار' }}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الورقة المنحنية وشريط البحث العائم -->
+            <div class="relative rounded-t-[26px] bg-stone-50 dark:bg-[#060913] px-4 pt-2 -mt-5 border-t border-white/60 dark:border-amber-500/15 transition-colors duration-300">
+                <div class="-mt-6 pb-1">
+                    <div class="relative flex items-center">
+                        <input
+                            v-model="searchQuery"
+                            type="search"
+                            dir="rtl"
+                            aria-label="ابحث عن وجبة أو مشروب"
+                            placeholder="ابحث عن وجبة أو مشروب..."
+                            class="w-full rounded-2xl border border-stone-200/95 dark:border-amber-500/25 bg-white dark:bg-[#0e1526] text-stone-900 dark:text-white placeholder:text-stone-500 dark:placeholder:text-slate-400 text-xs sm:text-sm pr-10 pl-9 py-2.5 shadow-lg shadow-stone-900/10 dark:shadow-black/45 focus:border-amber-500 focus:ring-amber-500 transition-all"
+                        />
+                        <span class="absolute right-3.5 text-amber-600 dark:text-amber-400 text-sm pointer-events-none" aria-hidden="true">
+                            🔍
+                        </span>
+                        <button
+                            v-if="searchQuery"
+                            type="button"
+                            @click="searchQuery = ''"
+                            aria-label="مسح البحث"
+                            class="absolute left-3 text-stone-500 hover:text-stone-700 dark:hover:text-stone-200 text-xs font-bold p-1 rounded-full hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            title="مسح البحث"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                    <div v-if="searchQuery.trim()" class="mt-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400 px-1 flex items-center justify-between">
+                        <span>نتائج البحث عن: "{{ searchQuery }}"</span>
+                        <span class="text-stone-600 dark:text-slate-400">({{ formatArabicCount(visibleItems.length, 'صنف مطابق', 'صنفان مطابقان', 'أصناف مطابقة', 'صنفاً مطابقاً', 'صنف واحد مطابق') }})</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- تنبيه حالة الطاولة عند مسح QR (مثل التنظيف أو حجز VIP قريب) -->
         <div
@@ -667,21 +774,21 @@ onUnmounted(() => {
         </div>
 
         <!-- شريط استدعاء النادل والفاتورة السريع لطاولات الصالة / تنبيه نقطة السفري -->
-        <div v-if="!isTakeawayPoint" class="mb-4 grid grid-cols-2 gap-2">
+        <div v-if="!isTakeawayPoint" class="mb-3 grid grid-cols-2 gap-2">
             <button
                 type="button"
                 @click="openServiceModal('waiter')"
-                class="py-2.5 px-3 rounded-2xl bg-white dark:bg-stone-900/90 hover:bg-amber-50 dark:hover:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-stone-800 dark:text-stone-200 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-2xs active:scale-98"
+                class="py-2 px-3 rounded-xl bg-white dark:bg-stone-900/90 hover:bg-amber-50 dark:hover:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-stone-800 dark:text-stone-200 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-2xs active:scale-98"
             >
-                <span class="text-amber-500">🛎️</span>
+                <span class="text-amber-500" aria-hidden="true">🛎️</span>
                 <span>استدعاء النادل</span>
             </button>
             <button
                 type="button"
                 @click="openServiceModal('bill')"
-                class="py-2.5 px-3 rounded-2xl bg-white dark:bg-stone-900/90 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-stone-800 dark:text-stone-200 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-2xs active:scale-98"
+                class="py-2 px-3 rounded-xl bg-white dark:bg-stone-900/90 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-stone-800 dark:text-stone-200 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-2xs active:scale-98"
             >
-                <span class="text-emerald-500">🧾</span>
+                <span class="text-emerald-500" aria-hidden="true">🧾</span>
                 <span>طلب الفاتورة</span>
             </button>
         </div>
@@ -784,37 +891,113 @@ onUnmounted(() => {
             </button>
         </div>
 
-        <!-- شريط البحث الفوري المباشر عن الأصناف -->
-        <div class="mb-3">
-            <div class="relative flex items-center">
-                <input
-                    v-model="searchQuery"
-                    type="search"
-                    dir="rtl"
-                    placeholder="ابحث عن وجبة أو مشروب..."
-                    class="w-full rounded-2xl border border-stone-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/90 text-stone-900 dark:text-white placeholder:text-stone-400 dark:placeholder:text-slate-500 text-xs sm:text-sm pr-10 pl-9 py-2.5 shadow-xs focus:border-amber-500 focus:ring-amber-500 transition-all backdrop-blur-md"
-                />
-                <span class="absolute right-3.5 text-stone-400 dark:text-slate-500 text-sm pointer-events-none">
-                    🔍
-                </span>
+        <!-- مختارات تفتح الشهية (الأكثر طلباً والعروض المميزة بتصوير حقيقي) -->
+        <section
+            v-if="activeCategory === 'all' && !searchQuery.trim() && featuredHighlights.length > 0"
+            class="mb-4"
+        >
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-sm">👑</span>
+                    <h2 class="text-sm font-extrabold text-stone-900 dark:text-white">مختارات تفتح الشهية</h2>
+                </div>
                 <button
-                    v-if="searchQuery"
+                    v-if="offerItemsCount > 0"
                     type="button"
-                    @click="searchQuery = ''"
-                    class="absolute left-3 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 text-xs font-bold p-1 rounded-full hover:bg-stone-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    title="مسح البحث"
+                    class="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1"
+                    @click="selectCategory('offers')"
                 >
-                    ✕
+                    <span>عرض العروض</span>
+                    <span>({{ offerItemsCount }})</span>
                 </button>
+                <span v-else class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                    الأكثر طلباً اليوم
+                </span>
             </div>
-            <div v-if="searchQuery.trim()" class="mt-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400 px-1 flex items-center justify-between">
-                <span>نتائج البحث عن: "{{ searchQuery }}"</span>
-                <span class="text-stone-500 dark:text-slate-400">({{ formatArabicCount(visibleItems.length, 'صنف مطابق', 'صنفان مطابقان', 'أصناف مطابقة', 'صنفاً مطابقاً', 'صنف واحد مطابق') }})</span>
+
+            <div class="-mx-4 px-4 flex gap-3 overflow-x-auto pb-1.5 scrollbar-hide snap-x scroll-smooth">
+                <article
+                    v-for="item in featuredHighlights"
+                    :key="'highlight-' + item.id"
+                    class="group w-40 shrink-0 snap-start flex flex-col rounded-2xl bg-white dark:bg-[#0a0f1d] overflow-hidden shadow-xs ring-1 ring-stone-200/80 dark:ring-amber-500/20 hover:ring-amber-500/50 transition-all duration-200 cursor-pointer"
+                    @click="openAddModal(item)"
+                >
+                    <div class="relative h-24 w-full bg-gradient-to-br from-amber-50 to-stone-100 dark:from-slate-900 dark:to-slate-800 overflow-hidden">
+                        <img
+                            :src="item.image || defaultDishLogo"
+                            :alt="item.name"
+                            width="160"
+                            height="96"
+                            loading="lazy"
+                            :class="(item.image && !item.image.includes('tedallal-golden-logo'))
+                                ? 'h-full w-full object-cover group-hover:scale-105 transition-transform duration-300'
+                                : 'h-full w-full object-contain p-3 bg-gradient-to-br from-amber-500/10 via-stone-900 to-[#070709]'"
+                            @error="onDishImageError"
+                        />
+                        <span
+                            v-if="getDishBadge(item, 1)"
+                            class="absolute top-1.5 start-1.5 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] shadow-sm backdrop-blur-md"
+                            :class="getDishBadge(item, 1)?.style"
+                        >
+                            <span>{{ getDishBadge(item, 1)?.icon }}</span>
+                            <span>{{ getDishBadge(item, 1)?.label }}</span>
+                        </span>
+                    </div>
+
+                    <div class="p-2.5 flex-1 flex flex-col justify-between">
+                        <h3 class="text-xs font-bold text-stone-900 dark:text-white line-clamp-1">
+                            {{ item.name }}
+                        </h3>
+                        <div class="mt-2 flex items-center justify-between gap-1.5">
+                            <span class="text-xs font-black text-amber-700 dark:text-amber-400 truncate">
+                                {{ formatPrice(item.price) }}
+                            </span>
+                            <div @click.stop>
+                                <div
+                                    v-if="cartItemsByMenuItemId[item.id]"
+                                    class="flex items-center gap-0.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-200/90 dark:border-amber-700/60 rounded-full p-0.5"
+                                >
+                                    <button
+                                        type="button"
+                                        class="h-5 w-5 rounded-full bg-white dark:bg-slate-800 text-amber-800 dark:text-amber-300 font-bold flex items-center justify-center hover:bg-amber-100 active:scale-90 transition-all text-[11px]"
+                                        :disabled="updatingItemIds.has(item.id)"
+                                        :aria-label="`تقليل كمية ${item.name}`"
+                                        @click="quickDecrement(item)"
+                                    >
+                                        −
+                                    </button>
+                                    <span class="text-[11px] font-black text-amber-900 dark:text-amber-200 min-w-[14px] text-center">
+                                        {{ cartItemsByMenuItemId[item.id].quantity }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="h-5 w-5 rounded-full bg-amber-700 dark:bg-amber-500 text-white dark:text-stone-950 font-bold flex items-center justify-center hover:bg-amber-800 active:scale-90 transition-all text-[11px]"
+                                        :disabled="updatingItemIds.has(item.id)"
+                                        :aria-label="`زيادة كمية ${item.name}`"
+                                        @click="quickIncrement(item)"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                                <button
+                                    v-else
+                                    type="button"
+                                    class="h-6 w-6 shrink-0 rounded-full bg-amber-700 dark:bg-amber-500 text-white dark:text-stone-950 font-black flex items-center justify-center shadow-xs hover:bg-amber-800 dark:hover:bg-amber-400 active:scale-90 transition-transform text-xs"
+                                    :disabled="updatingItemIds.has(item.id)"
+                                    :aria-label="`+ ${item.name}`"
+                                    @click="quickAdd(item)"
+                                >
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </article>
             </div>
-        </div>
+        </section>
 
         <!-- تبويبات الأصناف - تثبت بسلاسة تحت الهيدر عند التمرير مع تأثير زجاجي فاخر -->
-        <div class="sticky top-[4.5rem] z-10 -mx-4 bg-stone-50/95 dark:bg-[#060913]/95 backdrop-blur-xl px-4 pt-2.5 pb-3 mb-3 border-b border-stone-200/70 dark:border-slate-800/80 shadow-xs transition-all">
+        <div class="sticky top-16 z-10 -mx-4 bg-stone-50/95 dark:bg-[#060913]/95 backdrop-blur-xl px-4 pt-2.5 pb-3 mb-3 border-b border-stone-200/70 dark:border-slate-800/80 shadow-xs transition-all">
             <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-hide scroll-smooth">
                 <!-- تبويب الكل -->
                 <button

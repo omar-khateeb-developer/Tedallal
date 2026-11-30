@@ -6,6 +6,8 @@ defineProps<{
     title?: string;
     navbarImage?: string | null;
     logo?: string | null;
+    hideBanner?: boolean;
+    flushTop?: boolean;
 }>();
 
 const { isDark, toggleTheme, initTheme } = useTheme();
@@ -19,15 +21,15 @@ onMounted(() => {
     <div class="min-h-screen bg-stone-50 text-stone-900 dark:bg-[#060913] dark:text-slate-100 transition-colors duration-300 font-sans" dir="rtl">
         <!-- صورة الغلاف الفاخرة: تنساب بسلاسة مع التمرير ولا تحجب تبويبات الأقسام -->
         <div
-            v-if="navbarImage"
+            v-if="navbarImage && !hideBanner"
             class="relative h-32 sm:h-40 w-full bg-cover bg-center overflow-hidden"
             :style="{ backgroundImage: `url(${navbarImage})` }"
         >
             <div class="absolute inset-0 bg-gradient-to-b from-black/25 via-black/10 to-stone-50 dark:to-[#060913]"></div>
         </div>
 
-        <header class="sticky top-0 z-20 border-b border-stone-200/80 bg-white/95 dark:border-slate-800/80 dark:bg-[#0a0f1d]/95 backdrop-blur-md transition-colors duration-300">
-            <div class="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+        <header class="sticky top-0 z-20 h-16 border-b border-stone-200/80 bg-white/95 dark:border-slate-800/80 dark:bg-[#0a0f1d]/95 backdrop-blur-md transition-colors duration-300">
+            <div class="mx-auto flex h-full max-w-2xl items-center justify-between px-4">
                 <div class="flex items-center gap-3 min-w-0">
                     <img
                         v-if="logo"
@@ -72,7 +74,7 @@ onMounted(() => {
                 </div>
             </div>
         </header>
-        <main class="mx-auto max-w-2xl px-4 pb-28 pt-4">
+        <main class="mx-auto max-w-2xl px-4 pb-28" :class="flushTop ? 'pt-0' : 'pt-4'">
             <slot />
             <!-- Powered by Tedallal Brand Footer -->
             <div class="mt-8 pt-6 pb-2 text-center border-t border-stone-200/60 dark:border-slate-800/60">
@@ -81,7 +83,7 @@ onMounted(() => {
                     target="_blank"
                     rel="noopener noreferrer"
                     dir="ltr"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-100 dark:bg-slate-800/80 hover:bg-stone-200 dark:hover:bg-slate-700 text-[0.6875rem] font-semibold text-stone-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition-all shadow-xs"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-100 dark:bg-slate-800/80 hover:bg-stone-200 dark:hover:bg-slate-700 text-[0.6875rem] font-semibold text-stone-700 dark:text-slate-300 hover:text-amber-700 dark:hover:text-amber-400 transition-all shadow-xs"
                 >
                     <span class="text-amber-500">⚡</span>
                     <span>Powered by:</span>
