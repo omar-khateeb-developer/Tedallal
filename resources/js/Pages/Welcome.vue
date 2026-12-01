@@ -5,7 +5,6 @@ import { translations, type Locale } from '@/locales/landing';
 import { useTheme } from '@/composables/useTheme';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import CountryFlag from '@/Components/CountryFlag.vue';
-import PwaInstallButton from '@/Components/PwaInstallButton.vue';
 
 const AiBusinessConsultant = defineAsyncComponent(() => import('@/Components/AiBusinessConsultant.vue'));
 
@@ -716,9 +715,6 @@ onUnmounted(() => {
                             <span>{{ currentLocale === 'ar' ? 'جرّب الآن' : 'Get Started' }}</span>
                             <span class="text-stone-950">✦</span>
                         </button>
-
-                        <!-- PWA Install Button -->
-                        <PwaInstallButton variant="compact" class="hidden sm:inline-flex" />
 
                         <!-- Login Link -->
                         <Link
@@ -1939,9 +1935,6 @@ onUnmounted(() => {
                 </div>
             </div>
         </footer>
-
-        <!-- Mobile Floating PWA Install Pill (opposite side from AI Consultant) -->
-        <PwaInstallButton v-if="!isAiConsultantOpen" variant="floating" class="sm:hidden" />
 
         <!-- Floating AI Business Consultant (Royal B2B Sales & Operations Advisor) -->
         <AiBusinessConsultant

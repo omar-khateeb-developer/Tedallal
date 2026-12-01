@@ -1,4 +1,4 @@
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 
 const isInstallable = ref(false);
 const isInstalled = ref(false);
@@ -276,8 +276,11 @@ export function usePwa() {
         }
     }
 
+const canNativeInstall = computed(() => Boolean(deferredPrompt.value));
+
     return {
         isInstallable,
+        canNativeInstall,
         isInstalled,
         isIOS,
         isStandalone,

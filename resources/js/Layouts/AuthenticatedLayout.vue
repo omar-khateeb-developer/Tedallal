@@ -6,12 +6,14 @@ import DropdownLink from '@/Components/DropdownLink.vue';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink.vue';
 import NotificationToast from '@/Components/NotificationToast.vue';
 import PwaInstallButton from '@/Components/PwaInstallButton.vue';
+import PwaInstallModal from '@/Components/PwaInstallModal.vue';
 import PushNotificationBanner from '@/Components/PushNotificationBanner.vue';
 import { useTheme } from '@/composables/useTheme';
 import { Link, usePage } from '@inertiajs/vue3';
 
 const page = usePage();
 const showingNavigationDropdown = ref(false);
+const showPwaInstallModal = ref(false);
 const { isDark, toggleTheme, initTheme } = useTheme();
 
 const user = computed(() => (page.props.auth as any)?.user);
@@ -265,9 +267,6 @@ onMounted(() => {
 
                         <!-- Left Controls (Unified Responsive Actions in RTL) -->
                         <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                            <!-- PWA Install Button (Compact on sm+, full in drawer) -->
-                            <PwaInstallButton variant="compact" class="hidden sm:inline-flex" />
-
                             <!-- Theme Toggle Button -->
                             <button
                                 type="button"
@@ -376,6 +375,7 @@ onMounted(() => {
                                                 </svg>
                                                 <span>الملف الشخصي</span>
                                             </DropdownLink>
+                                            <PwaInstallButton variant="menu" :external-modal="true" @install="showPwaInstallModal = true" />
                                             <DropdownLink :href="route('logout')" method="post" as="button" class="flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30">
                                                 <svg class="w-4 h-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -471,9 +471,6 @@ onMounted(() => {
 
                     <!-- Navigation Links in Mobile & Tablet Drawer -->
                     <div class="space-y-1 pb-3 pt-2">
-                        <div class="px-4 py-1.5">
-                            <PwaInstallButton variant="full" />
-                        </div>
                         <ResponsiveNavLink
                             :href="route('dashboard')"
                             :active="route().current('dashboard') || route().current('admin.dashboard') || route().current('super_admin.dashboard')"
@@ -567,6 +564,7 @@ onMounted(() => {
                             <ResponsiveNavLink :href="route('profile.edit')">
                                 الملف الشخصي
                             </ResponsiveNavLink>
+                            <PwaInstallButton variant="menu" :external-modal="true" @install="showPwaInstallModal = true" />
                             <ResponsiveNavLink
                                 :href="route('logout')"
                                 method="post"
@@ -711,6 +709,7 @@ onMounted(() => {
             </footer>
         </div>
         <NotificationToast />
+        <PwaInstallModal :show="showPwaInstallModal" @close="showPwaInstallModal = false" />
     </div>
 </template>
 

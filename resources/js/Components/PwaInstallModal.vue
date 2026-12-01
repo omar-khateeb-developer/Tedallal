@@ -9,7 +9,7 @@ const emit = defineEmits<{
     (e: 'close'): void;
 }>();
 
-const { isIOS, promptInstall } = usePwa();
+const { isIOS, canNativeInstall, promptInstall } = usePwa();
 
 async function handleInstallClick() {
     const res = await promptInstall();
@@ -19,7 +19,6 @@ async function handleInstallClick() {
 }
 </script>
 
-<template>
 <template>
     <Teleport to="body">
         <div
@@ -70,12 +69,12 @@ async function handleInstallClick() {
                     تجربة ملكية فائقة السرعة، شاشة كاملة، وتنبيهات صوتية فورية بالطلبات وحجوزات الطاولات حتى عند قفل الهاتف.
                 </p>
 
-                <!-- Android & Desktop Install -->
-                <div v-if="!isIOS" class="mt-5 space-y-2.5">
+                <!-- Android & Desktop Install (Direct Native Prompt) -->
+                <div v-if="!isIOS && canNativeInstall" class="mt-5 space-y-2.5">
                     <button
                         type="button"
                         @click="handleInstallClick"
-                        class="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 py-3.5 px-6 font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-110 active:scale-[0.98] font-cairo text-sm sm:text-base"
+                        class="w-full flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 py-3.5 px-6 font-bold text-zinc-950 shadow-lg shadow-amber-500/25 transition hover:brightness-110 active:scale-[0.98] font-cairo text-sm sm:text-base cursor-pointer"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -85,6 +84,33 @@ async function handleInstallClick() {
                     <p class="text-[11px] text-zinc-500">
                         يعمل كتطبيق مستقل بدون استهلاك لمساحة التخزين
                     </p>
+                </div>
+
+                <!-- Browser Toolbar / Menu Fallback (when native prompt is suppressed or already pending) -->
+                <div v-else-if="!isIOS" class="mt-5 space-y-3 text-right">
+                    <div class="rounded-2xl border border-white/10 bg-white/5 p-3.5 space-y-2.5 text-xs text-zinc-300">
+                        <div class="flex items-start gap-2.5">
+                            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs border border-amber-500/40 mt-0.5">1</span>
+                            <div>
+                                <div class="font-bold text-white">في متصفح Chrome / Edge على الكمبيوتر:</div>
+                                <div class="text-zinc-400 mt-0.5">اضغط أيقونة التثبيت يمين شريط العنوان أو قائمة (⋮) ← <strong>حفظ ومشاركة ← تثبيت تدلّل</strong>.</div>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2.5">
+                            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 font-bold text-xs border border-amber-500/40 mt-0.5">2</span>
+                            <div>
+                                <div class="font-bold text-white">على هاتف Android:</div>
+                                <div class="text-zinc-400 mt-0.5">من قائمة المتصفح (⋮) اختر <strong>تثبيت التطبيق</strong> أو <strong>الإضافة إلى الشاشة الرئيسية</strong>.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="emit('close')"
+                        class="w-full rounded-2xl bg-amber-500/20 border border-amber-500/40 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition font-cairo cursor-pointer"
+                    >
+                        حسناً، فهمت
+                    </button>
                 </div>
 
                 <!-- iOS Safari Instructions -->
@@ -128,5 +154,4 @@ async function handleInstallClick() {
             </div>
         </div>
     </Teleport>
-</template>
 </template>
