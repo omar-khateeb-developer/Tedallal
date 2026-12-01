@@ -31,10 +31,16 @@ class BackupService
         $backupDir = storage_path('app/' . self::BACKUP_DIR);
 
         if (! File::isDirectory($backupDir)) {
-            File::makeDirectory($backupDir, 0750, true, true);
+            File::makeDirectory($backupDir, 0775, true, true);
             // Write protection files
             File::put($backupDir . '/.gitignore', "*\n!.gitignore\n");
             File::put($backupDir . '/.htaccess', "Deny from all\n");
+        } else {
+            @chmod($backupDir, 0775);
+        }
+
+        if (! is_writable($backupDir)) {
+            throw new \RuntimeException("مجلد النسخ الاحتياطي غير قابل للكتابة ({$backupDir}) — يرجى ضبط الصلاحيات للمجموعة www-data.");
         }
 
         $zipFileName = "tedallal_backup_{$timestamp}.zip";
@@ -79,6 +85,7 @@ class BackupService
 
         $zip->addFromString('manifest.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
         $zip->close();
+        @chmod($zipFilePath, 0664);
 
         // Remove temporary SQL file
         if (File::exists($tempSqlPath)) {

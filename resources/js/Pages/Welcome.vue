@@ -1940,6 +1940,9 @@ onUnmounted(() => {
             </div>
         </footer>
 
+        <!-- Mobile Floating PWA Install Pill (opposite side from AI Consultant) -->
+        <PwaInstallButton v-if="!isAiConsultantOpen" variant="floating" class="sm:hidden" />
+
         <!-- Floating AI Business Consultant (Royal B2B Sales & Operations Advisor) -->
         <AiBusinessConsultant
             :is-dark="isDark"

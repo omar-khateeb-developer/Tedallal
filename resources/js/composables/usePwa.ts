@@ -39,6 +39,79 @@ const pushPermission = ref<NotificationPermission>(getInitialPushPermission());
 const isPushSubscribed = ref<boolean>(getCachedPushSubscribed());
 const isPushLoading = ref<boolean>(false);
 const pushError = ref<string | null>(null);
+let pwaBootInitialized = false;
+
+export function initPwa(): void {
+    if (typeof window === 'undefined' || pwaBootInitialized) return;
+    pwaBootInitialized = true;
+
+    // Check if running in standalone mode (already installed as app)
+    const isStandaloneMode =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true ||
+        document.referrer.includes('android-app://');
+
+    isStandalone.value = isStandaloneMode;
+    if (isStandaloneMode) {
+        isInstalled.value = true;
+        isInstallable.value = false;
+    }
+
+    // Detect iOS
+    const userAgent = window.navigator.userAgent.toLowerCase();
+    isIOS.value = /iphone|ipad|ipod/.test(userAgent) && !(window as any).MSStream;
+
+    // On iOS, if not standalone, it can always be installed via Share menu
+    if (isIOS.value && !isStandaloneMode) {
+        isInstallable.value = true;
+    }
+
+    // Listen early for native Chromium beforeinstallprompt event across Inertia navigations
+    window.addEventListener('beforeinstallprompt', (e: Event) => {
+        e.preventDefault();
+        deferredPrompt.value = e;
+        isInstallable.value = true;
+    });
+
+    // Listen for appinstalled
+    window.addEventListener('appinstalled', () => {
+        isInstalled.value = true;
+        isInstallable.value = false;
+        deferredPrompt.value = null;
+        console.log('[Tedallal PWA] App successfully installed on device!');
+    });
+
+    isPushSupported.value = checkPushSupported();
+
+    // Check current notification permission
+    if ('Notification' in window) {
+        pushPermission.value = Notification.permission;
+        if (Notification.permission !== 'granted') {
+            isPushSubscribed.value = false;
+            try { localStorage.setItem('tedallal_push_subscribed', '0'); } catch {}
+        }
+    }
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').then((registration) => {
+            console.log('[Tedallal SW] Registered with scope:', registration.scope);
+
+            // Check initial push subscription status
+            if ('pushManager' in registration) {
+                registration.pushManager.getSubscription().then((sub) => {
+                    const active = !!sub && (!('Notification' in window) || Notification.permission === 'granted');
+                    isPushSubscribed.value = active;
+                    try {
+                        localStorage.setItem('tedallal_push_subscribed', active ? '1' : '0');
+                    } catch {}
+                });
+            }
+        }).catch((err) => {
+            console.warn('[Tedallal SW] Registration failed:', err);
+        });
+    }
+}
 
 function urlBase64ToUint8Array(base64String: string) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -57,74 +130,7 @@ function urlBase64ToUint8Array(base64String: string) {
 
 export function usePwa() {
     onMounted(() => {
-        if (typeof window === 'undefined') return;
-
-        // Check if running in standalone mode (already installed as app)
-        const isStandaloneMode =
-            window.matchMedia('(display-mode: standalone)').matches ||
-            (window.navigator as any).standalone === true ||
-            document.referrer.includes('android-app://');
-
-        isStandalone.value = isStandaloneMode;
-        if (isStandaloneMode) {
-            isInstalled.value = true;
-            isInstallable.value = false;
-        }
-
-        // Detect iOS
-        const userAgent = window.navigator.userAgent.toLowerCase();
-        isIOS.value = /iphone|ipad|ipod/.test(userAgent) && !(window as any).MSStream;
-
-        // On iOS, if not standalone, it can always be installed via Share menu
-        if (isIOS.value && !isStandaloneMode) {
-            isInstallable.value = true;
-        }
-
-        // Listen for native Chromium beforeinstallprompt event
-        window.addEventListener('beforeinstallprompt', (e: Event) => {
-            e.preventDefault();
-            deferredPrompt.value = e;
-            isInstallable.value = true;
-        });
-
-        // Listen for appinstalled
-        window.addEventListener('appinstalled', () => {
-            isInstalled.value = true;
-            isInstallable.value = false;
-            deferredPrompt.value = null;
-            console.log('[Tedallal PWA] App successfully installed on device!');
-        });
-
-        isPushSupported.value = checkPushSupported();
-
-        // Check current notification permission
-        if ('Notification' in window) {
-            pushPermission.value = Notification.permission;
-            if (Notification.permission !== 'granted') {
-                isPushSubscribed.value = false;
-                try { localStorage.setItem('tedallal_push_subscribed', '0'); } catch {}
-            }
-        }
-
-        // Register Service Worker
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').then((registration) => {
-                console.log('[Tedallal SW] Registered with scope:', registration.scope);
-                
-                // Check initial push subscription status
-                if ('pushManager' in registration) {
-                    registration.pushManager.getSubscription().then((sub) => {
-                        const active = !!sub && (!('Notification' in window) || Notification.permission === 'granted');
-                        isPushSubscribed.value = active;
-                        try {
-                            localStorage.setItem('tedallal_push_subscribed', active ? '1' : '0');
-                        } catch {}
-                    });
-                }
-            }).catch((err) => {
-                console.warn('[Tedallal SW] Registration failed:', err);
-            });
-        }
+        initPwa();
     });
 
     function refreshPushStatus() {

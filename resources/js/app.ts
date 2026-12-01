@@ -6,6 +6,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, DefineComponent, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { initPwa } from './composables/usePwa';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -26,6 +27,7 @@ function syncCustomerDesktopModeGuard() {
 }
 
 if (typeof window !== 'undefined') {
+    initPwa();
     syncCustomerDesktopModeGuard();
     window.addEventListener('resize', syncCustomerDesktopModeGuard);
     router.on('navigate', syncCustomerDesktopModeGuard);

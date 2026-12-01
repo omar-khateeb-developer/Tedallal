@@ -26,6 +26,10 @@ if [ "${RUN_FLAGSHIP_SEED:-0}" = "1" ] || ! php -r "require 'vendor/autoload.php
     php artisan db:seed --class=FlagshipRestaurantsSeeder --force
 fi
 php artisan storage:link || true
+mkdir -p /var/www/tedallal/storage/app/backups
+sudo chgrp -R www-data /var/www/tedallal/storage/app/backups 2>/dev/null || chgrp -R www-data /var/www/tedallal/storage/app/backups 2>/dev/null || true
+chmod 2775 /var/www/tedallal/storage/app/backups 2>/dev/null || true
+chmod -R g+rwX /var/www/tedallal/storage/app/backups 2>/dev/null || true
 chmod -R 777 /var/www/tedallal/storage/app/public/qr 2>/dev/null || true
 chmod 777 /var/www/tedallal/storage/logs/laravel.log 2>/dev/null || true
 
