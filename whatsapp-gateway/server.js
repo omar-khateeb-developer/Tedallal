@@ -240,9 +240,68 @@ function getSessionDirPath(sessionId) {
     return path.join(__dirname, 'storage', 'sessions', folderName);
 }
 
+function isValidCredsFile(filePath) {
+    try {
+        if (!fs.existsSync(filePath)) return false;
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        return Boolean(parsed && typeof parsed === 'object');
+    } catch (_) {
+        return false;
+    }
+}
+
 function hasStoredCreds(sessionId) {
     const dir = getSessionDirPath(sessionId);
-    return fs.existsSync(path.join(dir, 'creds.json'));
+    return isValidCredsFile(path.join(dir, 'creds.json')) || isValidCredsFile(path.join(dir, 'creds.backup.json'));
+}
+
+function ensureCredsIntegrity(sessionId) {
+    const dir = getSessionDirPath(sessionId);
+    const primary = path.join(dir, 'creds.json');
+    const backup = path.join(dir, 'creds.backup.json');
+    if (!isValidCredsFile(primary) && isValidCredsFile(backup)) {
+        try {
+            fs.copyFileSync(backup, primary);
+            logger.warn({ sessionId }, 'Restored corrupted/missing creds.json from atomic creds.backup.json');
+        } catch (err) {
+            logger.error({ err: err?.message, sessionId }, 'Failed to restore creds.backup.json');
+        }
+    }
+}
+
+function backupSessionCreds(sessionId) {
+    const dir = getSessionDirPath(sessionId);
+    const primary = path.join(dir, 'creds.json');
+    const backup = path.join(dir, 'creds.backup.json');
+    const tmp = path.join(dir, 'creds.backup.json.tmp');
+    if (!isValidCredsFile(primary)) return;
+    try {
+        fs.copyFileSync(primary, tmp);
+        fs.renameSync(tmp, backup);
+    } catch (_) {
+        try {
+            if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+        } catch (_) {}
+    }
+}
+
+function loadHeartbeatKey(sessionId) {
+    try {
+        const keyPath = path.join(getSessionDirPath(sessionId), 'heartbeat-key.json');
+        if (!fs.existsSync(keyPath)) return null;
+        const parsed = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+        return parsed && parsed.id && parsed.remoteJid ? parsed : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function saveHeartbeatKey(sessionId, msgKey) {
+    if (!msgKey?.id || !msgKey?.remoteJid) return;
+    try {
+        const dir = getOrCreateSessionDir(sessionId);
+        fs.writeFileSync(path.join(dir, 'heartbeat-key.json'), JSON.stringify(msgKey));
+    } catch (_) {}
 }
 
 function getOrCreateSessionDir(sessionId) {
@@ -404,11 +463,32 @@ async function dispatchSyncHeartbeat(sessionId, options = {}) {
     const syncText = `${SYNC_HEARTBEAT_PREFIX} — اتصال واتساب المنصة نشط ومتزامن (${nowIso.slice(0, 16).replace('T', ' ')} UTC)`;
 
     rememberGatewayOutbound(null, ownJid, ownDigits, syncText);
-    const sent = await session.sock.sendMessage(ownJid, { text: syncText });
+
+    let sent = null;
+    let editedExisting = false;
+    const savedKey = loadHeartbeatKey(sId);
+    if (savedKey && savedKey.remoteJid === ownJid) {
+        try {
+            rememberGatewayOutbound(savedKey.id, ownJid, ownDigits, syncText);
+            sent = await session.sock.sendMessage(ownJid, { text: syncText, edit: savedKey });
+            editedExisting = true;
+        } catch (editErr) {
+            logger.debug({ sessionId: sId, err: editErr?.message }, 'In-place heartbeat edit fallback to fresh message');
+        }
+    }
+
+    if (!editedExisting) {
+        sent = await session.sock.sendMessage(ownJid, { text: syncText });
+        if (sent?.key) {
+            saveHeartbeatKey(sId, sent.key);
+        }
+    }
+
     rememberGatewayOutbound(sent?.key?.id, ownJid, ownDigits, syncText);
+    backupSessionCreds(sId);
 
     gatewayTelemetry.lastHeartbeatAt = nowIso;
-    logger.info({ sessionId: sId, to: ownDigits, msgId: sent?.key?.id }, 'Synchronized self-chat heartbeat message dispatched');
+    logger.info({ sessionId: sId, to: ownDigits, msgId: sent?.key?.id, editedExisting }, 'Synchronized self-chat heartbeat dispatched');
 
     if (sId === 'platform') {
         await notifyLaravel({
@@ -474,6 +554,7 @@ async function startSession(sessionId, options = {}) {
         teardownExistingSocket(existing);
 
         const sessionDir = getOrCreateSessionDir(sId);
+        ensureCredsIntegrity(sId);
         const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
         const { version } = await Promise.race([
             fetchLatestBaileysVersion(),
@@ -516,7 +597,14 @@ async function startSession(sessionId, options = {}) {
 
         sessionData.sock = sock;
 
-        sock.ev.on('creds.update', saveCreds);
+        let backupDebounceTimer = null;
+        sock.ev.on('creds.update', async () => {
+            await saveCreds();
+            if (sessionData.status === 'connected') {
+                clearTimeout(backupDebounceTimer);
+                backupDebounceTimer = setTimeout(() => backupSessionCreds(sId), 2000);
+            }
+        });
 
         sock.ev.on('connection.update', async (update) => {
             if (sessionData.superseded) return;
@@ -545,6 +633,7 @@ async function startSession(sessionId, options = {}) {
                 sessionData.phone = phone;
 
                 logger.info({ sessionId: sId, phone }, `${isPlatform ? 'Platform Owner' : 'Restaurant'} WhatsApp session connected successfully`);
+                backupSessionCreds(sId);
 
                 if (sessionData.keepAliveTimer) {
                     clearInterval(sessionData.keepAliveTimer);
@@ -569,14 +658,14 @@ async function startSession(sessionId, options = {}) {
 
             if (connection === 'close') {
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
-                const isLoggedOut =
+                // Wipe credentials ONLY when WhatsApp explicitly confirms device unlink/logout (401).
+                // Transient badSession (500) or 403 glitches recover using stored/backup credentials.
+                const isRevokedLogout =
                     statusCode === DisconnectReason.loggedOut ||
-                    statusCode === DisconnectReason.badSession ||
-                    statusCode === 401 ||
-                    statusCode === 403;
+                    statusCode === 401;
                 const isConflict = statusCode === DisconnectReason.connectionReplaced || statusCode === 440;
 
-                logger.warn({ sessionId: sId, statusCode, isLoggedOut, isConflict }, 'Connection closed');
+                logger.warn({ sessionId: sId, statusCode, isRevokedLogout, isConflict }, 'Connection closed');
 
                 if (sessionData.keepAliveTimer) {
                     clearInterval(sessionData.keepAliveTimer);
@@ -587,7 +676,7 @@ async function startSession(sessionId, options = {}) {
                     sessionData.syncHeartbeatTimer = null;
                 }
 
-                if (isLoggedOut) {
+                if (isRevokedLogout) {
                     sessionData.status = 'disconnected';
                     sessionData.qr = null;
                     sessionData.phone = null;
@@ -603,7 +692,7 @@ async function startSession(sessionId, options = {}) {
                 }
 
                 if (isConflict) {
-                    // Wait longer before retrying if another device/socket replaced the stream
+                    // Stream conflict (another socket briefly active): pause and let Watchdog/reconnect retry calmly
                     sessionData.status = 'disconnected';
                     sessionData.sock = null;
                     await notifyLaravel({
@@ -1018,6 +1107,24 @@ process.on('unhandledRejection', (err) => {
 process.on('uncaughtException', (err) => {
     logger.error({ err: err?.message || String(err) }, 'Uncaught exception in WhatsApp gateway');
 });
+
+let isShuttingDown = false;
+async function gracefulShutdown(signal) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    logger.info({ signal }, 'Graceful shutdown initiated — preserving WhatsApp credentials and closing sockets');
+    for (const [sId, sessionData] of sessions.entries()) {
+        sessionData.superseded = true;
+        if (sessionData.status === 'connected') {
+            backupSessionCreds(sId);
+        }
+        teardownExistingSocket(sessionData);
+    }
+    await new Promise((r) => setTimeout(r, 250));
+    process.exit(0);
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 app.listen(PORT, HOST, () => {
     logger.info({ port: PORT, host: HOST, webhook: LARAVEL_WEBHOOK_URL }, `Tedallal WhatsApp Gateway running on http://${HOST}:${PORT}`);
