@@ -123,6 +123,57 @@ class WhatsAppGatewayService
     }
 
     /**
+     * Dispatch an active probe and optional synchronized self-chat keep-alive heartbeat
+     * for the Platform Owner WhatsApp session.
+     *
+     * @return array{success: bool, status?: string, sync_message_sent?: bool, heartbeat_at?: ?string, error?: string}
+     */
+    public function sendPlatformHeartbeat(bool $sendSyncMessage = true): array
+    {
+        try {
+            $response = Http::connectTimeout(3)->timeout($this->timeout)
+                ->withHeaders(['X-Gateway-Secret' => $this->secret])
+                ->post("{$this->baseUrl}/api/session/platform/heartbeat", [
+                    'send_sync_message' => $sendSyncMessage,
+                ]);
+
+            $data = is_array($response->json()) ? $response->json() : [];
+
+            if ($response->successful() && ! empty($data['success'])) {
+                $heartbeatAt = (string) ($data['heartbeat_at'] ?? now()->toIso8601String());
+                if (! empty($data['sync_message_sent'])) {
+                    Setting::set('platform_whatsapp_last_sync_at', $heartbeatAt);
+                }
+
+                $diag = (array) Cache::get('platform_wa_diagnostics', []);
+                Cache::put('platform_wa_diagnostics', array_merge($diag, [
+                    'last_heartbeat_at' => $heartbeatAt,
+                    'last_error' => null,
+                ]), now()->addDays(7));
+
+                return [
+                    'success' => true,
+                    'status' => (string) ($data['status'] ?? 'connected'),
+                    'sync_message_sent' => (bool) ($data['sync_message_sent'] ?? false),
+                    'heartbeat_at' => $heartbeatAt,
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status' => (string) ($data['status'] ?? 'disconnected'),
+                'error' => (string) ($data['message'] ?? $data['error'] ?? "HTTP {$response->status()}"),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'status' => 'unreachable',
+                'error' => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
      * Request the gateway to start the session and generate a QR code.
      */
     public function startSession(Restaurant $restaurant): array

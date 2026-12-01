@@ -297,6 +297,12 @@ PROMPT;
 
         $res = Http::timeout(10)->post($endpoint, $payload);
 
+        if ($res->status() === 404 && $model !== 'gemini-flash-lite-latest') {
+            Log::warning("Gemini model '{$model}' returned 404, falling back to 'gemini-flash-lite-latest'.");
+            $fallbackEndpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key={$apiKey}";
+            $res = Http::timeout(10)->post($fallbackEndpoint, $payload);
+        }
+
         if (!$res->successful()) {
             throw new \RuntimeException('Gemini API returned status ' . $res->status() . ': ' . $res->body());
         }

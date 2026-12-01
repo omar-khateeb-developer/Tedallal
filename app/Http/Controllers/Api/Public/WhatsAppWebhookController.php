@@ -7,6 +7,7 @@ use App\Models\ConsultationLead;
 use App\Models\Restaurant;
 use App\Models\Setting;
 use App\Services\AiConsultantService;
+use App\Support\PhoneNormalizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -56,19 +57,43 @@ class WhatsAppWebhookController extends Controller
                 return response()->json(['success' => true]);
             }
 
+            if ($event === 'session.heartbeat') {
+                $heartbeatAt = trim((string) $request->input('heartbeat_at')) ?: now()->toIso8601String();
+                Setting::set('platform_whatsapp_last_sync_at', $heartbeatAt);
+                $this->recordPlatformDiagnostics([
+                    'last_heartbeat_at' => $heartbeatAt,
+                    'last_error' => null,
+                ]);
+
+                return response()->json(['success' => true]);
+            }
+
             // =========================================================================
             // أ) صاحب المنصة رد بنفسه من هاتفه على العميل (التدخل البشري التلقائي Human Takeover)
             // =========================================================================
             if ($event === 'platform_message.sent_by_owner') {
-                $to = (string) $request->input('to');
+                $to = trim((string) $request->input('to'));
                 $ownerText = trim((string) $request->input('text'));
 
                 if (! empty($to)) {
                     // إيقاف الرد الآلي مؤقتاً لهذا الرقم لمدة 12 ساعة ليتمكن صاحب المنصة من التحدث معه بحرية
-                    Cache::put("platform_wa_paused_{$to}", true, now()->addHours(12));
+                    $this->pausePlatformAiForPhone($to, 12);
+                    $this->recordPlatformDiagnostics([
+                        'last_outcome' => 'human_takeover_paused',
+                        'last_inbound_from' => $this->normalizePlatformPhone($to) ?: $to,
+                    ]);
 
                     try {
-                        $lead = ConsultationLead::where('phone', $to)->first();
+                        $normalizedTo = $this->normalizePlatformPhone($to);
+                        $lead = ConsultationLead::where(function ($q) use ($to, $normalizedTo) {
+                            $q->where('phone', $to);
+                            if ($normalizedTo !== '') {
+                                $q->orWhere('phone', $normalizedTo);
+                                if (strlen($normalizedTo) >= 9) {
+                                    $q->orWhere('phone', 'like', '%' . substr($normalizedTo, -9));
+                                }
+                            }
+                        })->first();
                         if ($lead) {
                             $lead->status = 'contacted';
                             if (! empty($ownerText)) {
@@ -88,16 +113,30 @@ class WhatsAppWebhookController extends Controller
             // ب) صاحب المنصة أعاد تفويض المساعد الذكي لمحادثة العميل
             // =========================================================================
             if ($event === 'platform_message.owner_resumed_ai') {
-                $to = (string) $request->input('to');
+                $to = trim((string) $request->input('to'));
                 if (! empty($to)) {
-                    Cache::forget("platform_wa_paused_{$to}");
+                    $this->resumePlatformAiForPhone($to);
+                    $this->recordPlatformDiagnostics([
+                        'last_outcome' => 'owner_resumed_ai',
+                        'last_inbound_from' => $this->normalizePlatformPhone($to) ?: $to,
+                    ]);
                     try {
-                        $lead = ConsultationLead::where('phone', $to)->first();
+                        $normalizedTo = $this->normalizePlatformPhone($to);
+                        $lead = ConsultationLead::where(function ($q) use ($to, $normalizedTo) {
+                            $q->where('phone', $to);
+                            if ($normalizedTo !== '') {
+                                $q->orWhere('phone', $normalizedTo);
+                                if (strlen($normalizedTo) >= 9) {
+                                    $q->orWhere('phone', 'like', '%' . substr($normalizedTo, -9));
+                                }
+                            }
+                        })->first();
                         if ($lead) {
                             $lead->notes = ($lead->notes ? $lead->notes . "\n---\n" : '') . "[إشعار " . now()->format('Y-m-d H:i') . "]: تمت إعادة تفعيل المساعد الذكي تلقائياً.";
                             $lead->save();
                         }
-                    } catch (\Throwable $e) {}
+                    } catch (\Throwable $e) {
+                    }
                 }
 
                 return response()->json(['success' => true]);
@@ -108,30 +147,41 @@ class WhatsAppWebhookController extends Controller
             // =========================================================================
             if ($event === 'platform_message.received') {
                 $text = trim((string) $request->input('text'));
-                $from = (string) $request->input('from');
+                $from = trim((string) $request->input('from'));
                 $senderName = (string) ($request->input('sender_name') ?: $request->input('name') ?: $request->input('pushname') ?: $request->input('notify_name'));
 
-                if (empty($text) || empty($from)) {
+                if (empty($text) || empty($from) || str_starts_with($text, '🔄 [تدلّل] نبضة تزامن تلقائية')) {
                     return response()->json(['success' => true]);
                 }
 
-                // كشف ما إذا كان المرسل هو رقم هاتف صاحب المنصة الشخصي الفعلي
-                $ownerPhone = (string) Setting::get('platform_owner_phone', (string) config('tedallal.platform_whatsapp', '963947064593'));
-                $cleanFrom = preg_replace('/[^0-9]/', '', (string) $from);
-                $cleanOwner = preg_replace('/[^0-9]/', '', (string) $ownerPhone);
+                $cleanFrom = $this->normalizePlatformPhone($from);
+                $botPhone = $this->normalizePlatformPhone((string) Setting::get('platform_whatsapp_phone', ''));
+                $isWakeOrTestCmd = (bool) preg_match('/^(#تفعيل|#ذكاء|#تشغيل|#تجربة|#اختبار|\/resume|\/ai|\/test)$/ui', $text);
 
-                if (! empty($cleanOwner) && (str_ends_with($cleanFrom, substr($cleanOwner, -9)) || $cleanFrom === $cleanOwner)) {
-                    Cache::put("platform_wa_paused_{$from}", true, now()->addHours(24));
-                    Log::info("Platform WhatsApp message received from real verified owner {$from}. Auto-reply paused.");
+                // حماية ضد حلقة الرد الذاتي فقط إذا طابق المرسل رقم البوت نفسه دون أمر اختبار صريح
+                if ($botPhone !== '' && $cleanFrom !== '' && $cleanFrom === $botPhone && ! $isWakeOrTestCmd) {
+                    Log::info("Platform WhatsApp inbound ignored for self-loop protection ({$cleanFrom}).");
+                    $this->recordPlatformDiagnostics([
+                        'last_inbound_at' => now()->toIso8601String(),
+                        'last_inbound_from' => $cleanFrom,
+                        'last_outcome' => 'ignored_self_loop',
+                    ]);
                     return response()->json([
                         'success' => true,
-                        'owner_message' => true,
+                        'self_loop_ignored' => true,
                     ]);
                 }
 
+                $this->recordPlatformDiagnostics([
+                    'last_inbound_at' => now()->toIso8601String(),
+                    'last_inbound_from' => $cleanFrom ?: $from,
+                    'last_outcome' => 'processing',
+                    'last_error' => null,
+                ]);
+
                 // حفظ أو تحديث بيانات العميل (الهاتف والاسم) تلقائياً في CRM المنصة
                 try {
-                    $rawFrom = trim((string) $from);
+                    $rawFrom = $from;
                     $targetPhone = $cleanFrom ?: $rawFrom;
 
                     $lead = ConsultationLead::where(function ($q) use ($rawFrom, $cleanFrom) {
@@ -177,12 +227,15 @@ class WhatsAppWebhookController extends Controller
                 }
 
                 // الكشف إذا كانت المحادثة مستلمة بشرياً من قبل صاحب المنصة
-                if (Cache::has("platform_wa_paused_{$from}")) {
-                    // إذا طلب العميل صراحة إعادة التحدث مع الذكاء الاصطناعي
-                    if (preg_match('/^(#تفعيل|#ذكاء|#تشغيل|\/resume|\/ai)$/i', $text)) {
-                        Cache::forget("platform_wa_paused_{$from}");
+                if ($this->isPlatformAiPausedForPhone($from)) {
+                    // إذا طلب العميل أو المختبر صراحة إعادة التحدث مع الذكاء الاصطناعي
+                    if ($isWakeOrTestCmd) {
+                        $this->resumePlatformAiForPhone($from);
                     } else {
                         Log::info("Platform WhatsApp auto-reply skipped for {$from}: Human takeover is active.");
+                        $this->recordPlatformDiagnostics([
+                            'last_outcome' => 'skipped_human_takeover',
+                        ]);
                         return response()->json([
                             'success' => true,
                             'human_takeover' => true,
@@ -195,7 +248,11 @@ class WhatsAppWebhookController extends Controller
                     || preg_match('/(want|need|like|can i)\s+to\s+(talk|speak|contact|reach).*(human|person|agent|representative|manager|owner|team|support)/i', $text);
 
                 if ($wantsHuman) {
-                    Cache::put("platform_wa_paused_{$from}", true, now()->addHours(12));
+                    $this->pausePlatformAiForPhone($from, 12);
+                    $this->recordPlatformDiagnostics([
+                        'last_outcome' => 'handed_over_to_human',
+                        'last_reply_at' => now()->toIso8601String(),
+                    ]);
 
                     $hasArabic = (bool) preg_match('/[\x{0600}-\x{06FF}]/u', $text);
                     $hasEnglish = (bool) preg_match('/[a-zA-Z]/', $text);
@@ -208,14 +265,14 @@ class WhatsAppWebhookController extends Controller
                     // إرسال تنبيه واتساب فوري لصاحب المنصة على رقمه الخاص
                     try {
                         $ownerPhone = Setting::get('platform_owner_phone', (string) config('tedallal.platform_whatsapp', '963947064593'));
-                        $cleanFrom = preg_replace('/[^0-9]/', '', (string) $from);
+                        $cleanForLink = $cleanFrom ?: (preg_replace('/[^0-9]/', '', $from) ?? '');
                         $alertMsg = "🔔 *طلب محادثة مباشرة مع الإدارة في منصة تَدلّل!* 👤\n\n"
                             . "📞 *رقم العميل:* {$from}\n"
                             . "💬 *رسالة العميل:* \"{$text}\"\n\n"
                             . "🔗 *رابط محادثته فوراً:*\n"
-                            . "https://wa.me/{$cleanFrom}";
+                            . "https://wa.me/{$cleanForLink}";
 
-                        app(\App\Services\WhatsAppGatewayService::class)->sendPlatformMessage($ownerPhone, $alertMsg, false);
+                        app(\App\Services\WhatsAppGatewayService::class)->sendPlatformMessage((string) $ownerPhone, $alertMsg, false);
                     } catch (\Throwable $alertErr) {
                         Log::warning('Failed to send owner alert for human handover: ' . $alertErr->getMessage());
                     }
@@ -229,32 +286,46 @@ class WhatsAppWebhookController extends Controller
                 // فحص تفعيل المساعد التنفيذي الذكي لصاحب المنصة
                 $isAiEnabled = Setting::get('platform_whatsapp_ai_enabled', '1') === '1';
 
-                if ($isAiEnabled) {
-                    try {
-                        $cacheKey = "platform_wa_chat_{$from}";
-                        $history = (array) Cache::get($cacheKey, []);
+                if (! $isAiEnabled) {
+                    $this->recordPlatformDiagnostics([
+                        'last_outcome' => 'ai_disabled_in_settings',
+                    ]);
+                    return response()->json(['success' => true]);
+                }
 
-                        $aiConsultant = app(AiConsultantService::class);
-                        $result = $aiConsultant->consult($text, $history);
-                        $replyText = $result['reply'] ?? null;
+                try {
+                    $cacheKey = 'platform_wa_chat_' . ($cleanFrom ?: $from);
+                    $history = (array) Cache::get($cacheKey, []);
 
-                        if ($replyText) {
-                            $replyText = AiConsultantService::sanitizeText($replyText);
-                            $history[] = ['role' => 'user', 'content' => $text];
-                            $history[] = ['role' => 'model', 'content' => $replyText];
-                            if (count($history) > 10) {
-                                $history = array_slice($history, -10);
-                            }
-                            Cache::put($cacheKey, $history, now()->addHours(24));
+                    $aiConsultant = app(AiConsultantService::class);
+                    $result = $aiConsultant->consult($text, $history);
+                    $replyText = $result['reply'] ?? null;
 
-                            return response()->json([
-                                'success' => true,
-                                'auto_reply_text' => $replyText,
-                            ]);
+                    if ($replyText) {
+                        $replyText = AiConsultantService::sanitizeText($replyText);
+                        $history[] = ['role' => 'user', 'content' => $text];
+                        $history[] = ['role' => 'model', 'content' => $replyText];
+                        if (count($history) > 10) {
+                            $history = array_slice($history, -10);
                         }
-                    } catch (\Throwable $aiErr) {
-                        Log::error('AI Consultant WhatsApp Auto-Reply Error: ' . $aiErr->getMessage());
+                        Cache::put($cacheKey, $history, now()->addHours(24));
+                        $this->recordPlatformDiagnostics([
+                            'last_outcome' => 'replied',
+                            'last_reply_at' => now()->toIso8601String(),
+                            'last_error' => null,
+                        ]);
+
+                        return response()->json([
+                            'success' => true,
+                            'auto_reply_text' => $replyText,
+                        ]);
                     }
+                } catch (\Throwable $aiErr) {
+                    Log::error('AI Consultant WhatsApp Auto-Reply Error: ' . $aiErr->getMessage());
+                    $this->recordPlatformDiagnostics([
+                        'last_outcome' => 'ai_error',
+                        'last_error' => $aiErr->getMessage(),
+                    ]);
                 }
 
                 return response()->json(['success' => true]);
@@ -409,5 +480,79 @@ class WhatsAppWebhookController extends Controller
             return trim($matches[1]);
         }
         return null;
+    }
+
+    protected function normalizePlatformPhone(string $raw): string
+    {
+        return PhoneNormalizer::toWhatsAppDigits($raw);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function resolvePauseCacheKeys(string $rawPhone): array
+    {
+        $raw = trim($rawPhone);
+        $normalized = $this->normalizePlatformPhone($raw);
+        $keys = [];
+        if ($normalized !== '') {
+            $keys[] = "platform_wa_paused_{$normalized}";
+        }
+        if ($raw !== '' && $raw !== $normalized) {
+            $keys[] = "platform_wa_paused_{$raw}";
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    protected function isPlatformAiPausedForPhone(string $rawPhone): bool
+    {
+        foreach ($this->resolvePauseCacheKeys($rawPhone) as $key) {
+            if (Cache::has($key)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function pausePlatformAiForPhone(string $rawPhone, int $hours = 12): void
+    {
+        $keys = $this->resolvePauseCacheKeys($rawPhone);
+        $expiresAt = now()->addHours($hours);
+        $index = (array) Cache::get('platform_wa_paused_keys', []);
+
+        foreach ($keys as $key) {
+            Cache::put($key, true, $expiresAt);
+            $index[$key] = $expiresAt->timestamp;
+        }
+
+        $nowTs = now()->timestamp;
+        $index = array_filter($index, fn($ts) => (int) $ts > $nowTs);
+        Cache::put('platform_wa_paused_keys', $index, now()->addHours(24));
+    }
+
+    protected function resumePlatformAiForPhone(string $rawPhone): void
+    {
+        $keys = $this->resolvePauseCacheKeys($rawPhone);
+        $index = (array) Cache::get('platform_wa_paused_keys', []);
+
+        foreach ($keys as $key) {
+            Cache::forget($key);
+            unset($index[$key]);
+        }
+
+        $nowTs = now()->timestamp;
+        $index = array_filter($index, fn($ts) => (int) $ts > $nowTs);
+        Cache::put('platform_wa_paused_keys', $index, now()->addHours(24));
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     */
+    protected function recordPlatformDiagnostics(array $fields): void
+    {
+        $current = (array) Cache::get('platform_wa_diagnostics', []);
+        Cache::put('platform_wa_diagnostics', array_merge($current, $fields), now()->addDays(7));
     }
 }

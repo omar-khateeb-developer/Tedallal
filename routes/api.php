@@ -191,6 +191,8 @@ Route::prefix('super-admin')->middleware(['auth:sanctum', EnsureUserHasRole::cla
     Route::post('platform-whatsapp/disconnect', [\App\Http\Controllers\Api\SuperAdmin\PlatformWhatsAppController::class, 'disconnect']);
     Route::post('platform-whatsapp/settings', [\App\Http\Controllers\Api\SuperAdmin\PlatformWhatsAppController::class, 'updateSettings']);
     Route::post('platform-whatsapp/send-test', [\App\Http\Controllers\Api\SuperAdmin\PlatformWhatsAppController::class, 'sendTest']);
+    Route::post('platform-whatsapp/resume-all', [\App\Http\Controllers\Api\SuperAdmin\PlatformWhatsAppController::class, 'resumeAllPausedChats']);
+    Route::post('platform-whatsapp/heartbeat', [\App\Http\Controllers\Api\SuperAdmin\PlatformWhatsAppController::class, 'triggerHeartbeat']);
 
     // إدارة النسخ الاحتياطي للنظام (Automated Backups)
     Route::get('backups', [\App\Http\Controllers\Api\SuperAdmin\BackupController::class, 'index']);

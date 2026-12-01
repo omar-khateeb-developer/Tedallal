@@ -7,6 +7,7 @@ const platformWaStatus = ref<'disconnected' | 'connecting' | 'scan_qr' | 'connec
 const platformWaQr = ref<string | null>(null);
 const platformWaPhone = ref<string | null>(null);
 const platformWaAiEnabled = ref(true);
+const heartbeatEnabled = ref(true);
 const platformAiCustomInstructions = ref('');
 const savingAiInstructions = ref(false);
 const aiInstructionsSavedSuccess = ref(false);
@@ -15,6 +16,19 @@ const activeAiTab = ref<'ai' | 'whatsapp'>('ai');
 const platformWaLoading = ref(false);
 const platformTestPhone = ref('');
 const platformTestLoading = ref(false);
+const gatewayReachable = ref<boolean | null>(null);
+const resumingAllPaused = ref(false);
+const triggeringHeartbeat = ref(false);
+const diagnostics = ref<{
+    last_inbound_at?: string | null;
+    last_inbound_from?: string | null;
+    last_reply_at?: string | null;
+    last_heartbeat_at?: string | null;
+    last_outcome?: string | null;
+    last_error?: string | null;
+    gateway_last_webhook_error?: string | null;
+    paused_chats_count?: number;
+}>({});
 let platformWaPollTimer: any = null;
 
 const togglePlatformAiPanel = () => {
@@ -40,6 +54,9 @@ const fetchPlatformWaStatus = async () => {
             platformWaQr.value = data.data.qr_code;
             platformWaPhone.value = data.data.phone;
             platformWaAiEnabled.value = data.data.ai_enabled;
+            heartbeatEnabled.value = data.data.heartbeat_enabled ?? true;
+            gatewayReachable.value = data.data.gateway_reachable ?? null;
+            diagnostics.value = data.data.diagnostics || {};
             if (data.data.custom_instructions !== undefined && !savingAiInstructions.value) {
                 platformAiCustomInstructions.value = data.data.custom_instructions;
             }
@@ -145,6 +162,44 @@ const sendPlatformTestMsg = async () => {
         alert(e.response?.data?.message || 'تعذر إرسال الرسالة التجريبية');
     } finally {
         platformTestLoading.value = false;
+    }
+};
+
+const resumeAllPaused = async () => {
+    resumingAllPaused.value = true;
+    try {
+        const { data } = await axios.post('/api/super-admin/platform-whatsapp/resume-all');
+        await fetchPlatformWaStatus();
+        alert(data.data?.message || 'تمت إعادة تفعيل المجيب الذكي لجميع المحادثات.');
+    } catch (e: any) {
+        alert(e.response?.data?.message || 'تعذر إعادة تفعيل المحادثات.');
+    } finally {
+        resumingAllPaused.value = false;
+    }
+};
+
+const toggleHeartbeat = async () => {
+    const nextVal = !heartbeatEnabled.value;
+    try {
+        await axios.post('/api/super-admin/platform-whatsapp/settings', {
+            heartbeat_enabled: nextVal,
+        });
+        heartbeatEnabled.value = nextVal;
+    } catch (e) {
+        alert('تعذر تحديث إعداد نبضات التزامن التلقائية');
+    }
+};
+
+const sendSyncHeartbeatNow = async () => {
+    triggeringHeartbeat.value = true;
+    try {
+        const { data } = await axios.post('/api/super-admin/platform-whatsapp/heartbeat');
+        await fetchPlatformWaStatus();
+        alert(data.data?.message || 'تم إرسال نبضة التزامن بنجاح.');
+    } catch (e: any) {
+        alert(e.response?.data?.message || 'تعذر إرسال نبضة التزامن');
+    } finally {
+        triggeringHeartbeat.value = false;
     }
 };
 
@@ -369,6 +424,58 @@ onUnmounted(() => {
                     </div>
 
                     <div v-show="activeAiTab === 'whatsapp'" class="space-y-4">
+                        <div
+                            v-if="gatewayReachable === false || platformWaStatus !== 'connected'"
+                            class="p-4 rounded-2xl border flex items-start justify-between gap-3 flex-wrap text-xs"
+                            :class="gatewayReachable === false
+                                ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
+                                : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'"
+                        >
+                            <div>
+                                <div class="font-black">
+                                    {{ gatewayReachable === false ? '⚠️ بوابة الواتساب على السيرفر (:8082) غير متصلة حالياً' : '⚠️ رقم واتساب المنصة غير مرتبط حالياً' }}
+                                </div>
+                                <div class="mt-0.5 opacity-90">
+                                    {{ gatewayReachable === false
+                                        ? 'تأكد من تشغيل خدمة tedallal-whatsapp على السيرفر ليتمكن المجيب الذكي من استقبال الرسائل.'
+                                        : 'امسح رمز الاستجابة (QR) من هاتف واتساب المخصص للمنصة حتى يبدأ المجيب الذكي بالرد التلقائي.' }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-stone-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3 text-xs">
+                            <div class="flex flex-wrap items-center gap-4 text-stone-600 dark:text-slate-300">
+                                <span>
+                                    <strong class="text-stone-900 dark:text-white">البوابة:</strong>
+                                    {{ gatewayReachable === false ? 'متوقفة ❌' : (gatewayReachable === true ? 'تعمل ✅' : '...') }}
+                                </span>
+                                <span v-if="diagnostics.last_inbound_at">
+                                    <strong class="text-stone-900 dark:text-white">آخر وارد:</strong>
+                                    {{ new Date(diagnostics.last_inbound_at).toLocaleString('ar-SY') }}
+                                </span>
+                                <span v-if="diagnostics.last_reply_at">
+                                    <strong class="text-stone-900 dark:text-white">آخر رد:</strong>
+                                    {{ new Date(diagnostics.last_reply_at).toLocaleString('ar-SY') }}
+                                </span>
+                                <span v-if="diagnostics.last_heartbeat_at">
+                                    <strong class="text-stone-900 dark:text-white">آخر نبضة تزامن:</strong>
+                                    {{ new Date(diagnostics.last_heartbeat_at).toLocaleString('ar-SY') }}
+                                </span>
+                                <span v-if="diagnostics.last_error || diagnostics.gateway_last_webhook_error" class="text-rose-600 dark:text-rose-400 font-bold">
+                                    خطأ: {{ diagnostics.last_error || diagnostics.gateway_last_webhook_error }}
+                                </span>
+                            </div>
+                            <button
+                                v-if="(diagnostics.paused_chats_count || 0) > 0"
+                                type="button"
+                                @click="resumeAllPaused"
+                                :disabled="resumingAllPaused"
+                                class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                            >
+                                {{ resumingAllPaused ? 'جارٍ التفعيل...' : `فك إيقاف الرد الآلي (${diagnostics.paused_chats_count})` }}
+                            </button>
+                        </div>
+
                         <div class="p-5 rounded-2xl bg-stone-50 dark:bg-slate-900/60 border border-stone-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-4">
                             <div>
                                 <h4 class="font-bold text-stone-900 dark:text-white text-sm">
@@ -379,7 +486,26 @@ onUnmounted(() => {
                                 </p>
                             </div>
 
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <button
+                                    type="button"
+                                    @click="toggleHeartbeat"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs border transition cursor-pointer"
+                                    :class="heartbeatEnabled
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                        : 'bg-stone-100 text-stone-600 border-stone-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'"
+                                >
+                                    <span>{{ heartbeatEnabled ? '💓 التزامن التلقائي: مفعّل' : '⏸️ التزامن التلقائي: متوقف' }}</span>
+                                </button>
+                                <button
+                                    v-if="platformWaStatus === 'connected'"
+                                    type="button"
+                                    @click="sendSyncHeartbeatNow"
+                                    :disabled="triggeringHeartbeat"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer disabled:opacity-50"
+                                >
+                                    <span>{{ triggeringHeartbeat ? 'جارٍ الإرسال...' : '⚡ إرسال نبضة الآن' }}</span>
+                                </button>
                                 <button
                                     v-if="platformWaStatus !== 'connected'"
                                     @click="connectPlatformWa"

@@ -63,4 +63,8 @@ Artisan::command('tables:generate-qr {--force : Force re-generate all QR codes e
     ->dailyAt('03:00')
     ->withoutOverlapping();
 
+\Illuminate\Support\Facades\Schedule::command('tedallal:whatsapp-heartbeat')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();
+
 

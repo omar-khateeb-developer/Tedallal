@@ -23,5 +23,10 @@ return [
         'max_delay_seconds' => (int) env('WHATSAPP_MAX_DELAY_SECONDS', 12),
         'simulate_typing' => (bool) env('WHATSAPP_SIMULATE_TYPING', true),
     ],
+
+    'heartbeat' => [
+        'enabled' => (bool) env('WHATSAPP_SYNC_HEARTBEAT_ENABLED', true),
+        'interval_hours' => max(1, (int) env('WHATSAPP_SYNC_HEARTBEAT_HOURS', 12)),
+    ],
 ];
 

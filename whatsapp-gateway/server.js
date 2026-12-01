@@ -50,6 +50,140 @@ const baileysLogger = pino({ level: 'silent' });
 
 const sessions = new Map();
 const startingPromises = new Map();
+const gatewaySentMessageIds = new Map(); // msgId -> expiresAt
+const recentBotReplies = new Map(); // phoneOrJid -> Array<{ text: string, expiresAt: number }>
+const gatewayTelemetry = {
+    lastInboundAt: null,
+    lastReplyAt: null,
+    lastHeartbeatAt: null,
+    lastProbeAt: null,
+    lastWebhookError: null,
+    lastWebhookStatus: null,
+};
+
+const SYNC_HEARTBEAT_PREFIX = '🔄 [تدلّل] نبضة تزامن تلقائية';
+const PLATFORM_SYNC_HEARTBEAT_ENABLED = (process.env.WHATSAPP_SYNC_HEARTBEAT_ENABLED || 'true').toLowerCase() !== 'false';
+const PLATFORM_SYNC_HEARTBEAT_HOURS = Math.max(1, parseInt(process.env.WHATSAPP_SYNC_HEARTBEAT_HOURS || '12', 10) || 12);
+
+function isSyncHeartbeatText(text) {
+    return String(text || '').trim().startsWith(SYNC_HEARTBEAT_PREFIX);
+}
+
+function rememberGatewayOutbound(msgId, jid, phoneDigits, text) {
+    const now = Date.now();
+    if (msgId) {
+        gatewaySentMessageIds.set(msgId, now + 15 * 60 * 1000);
+    }
+    const cleanText = String(text || '').trim();
+    if (cleanText) {
+        const keys = [jid, phoneDigits].filter(Boolean);
+        for (const k of keys) {
+            const list = (recentBotReplies.get(k) || []).filter((item) => item.expiresAt > now);
+            list.push({ text: cleanText, expiresAt: now + 60 * 1000 });
+            recentBotReplies.set(k, list.slice(-10));
+        }
+    }
+}
+
+function isGatewayOutboundEcho(msgId, jid, phoneDigits, text) {
+    const now = Date.now();
+    for (const [id, exp] of gatewaySentMessageIds.entries()) {
+        if (exp <= now) gatewaySentMessageIds.delete(id);
+    }
+    if (msgId && gatewaySentMessageIds.has(msgId)) {
+        gatewaySentMessageIds.delete(msgId);
+        return true;
+    }
+    const cleanText = String(text || '').trim();
+    if (!cleanText) return false;
+    for (const k of [jid, phoneDigits].filter(Boolean)) {
+        const list = (recentBotReplies.get(k) || []).filter((item) => item.expiresAt > now);
+        recentBotReplies.set(k, list);
+        if (list.some((item) => item.text === cleanText)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Recursively unwrap ephemeral / viewOnce / edited WhatsApp message wrappers and extract text or captions.
+ */
+function extractIncomingMessageText(rawMessage) {
+    let msg = rawMessage;
+    let depth = 0;
+    while (msg && depth < 6) {
+        if (msg.ephemeralMessage?.message) {
+            msg = msg.ephemeralMessage.message;
+        } else if (msg.viewOnceMessage?.message) {
+            msg = msg.viewOnceMessage.message;
+        } else if (msg.viewOnceMessageV2?.message) {
+            msg = msg.viewOnceMessageV2.message;
+        } else if (msg.viewOnceMessageV2Extension?.message) {
+            msg = msg.viewOnceMessageV2Extension.message;
+        } else if (msg.documentWithCaptionMessage?.message) {
+            msg = msg.documentWithCaptionMessage.message;
+        } else if (msg.editedMessage?.message?.protocolMessage?.editedMessage) {
+            msg = msg.editedMessage.message.protocolMessage.editedMessage;
+        } else if (msg.editedMessage?.message) {
+            msg = msg.editedMessage.message;
+        } else {
+            break;
+        }
+        depth++;
+    }
+    if (!msg) return '';
+
+    return (
+        msg.conversation ||
+        msg.extendedTextMessage?.text ||
+        msg.imageMessage?.caption ||
+        msg.videoMessage?.caption ||
+        msg.documentMessage?.caption ||
+        msg.buttonsResponseMessage?.selectedDisplayText ||
+        msg.listResponseMessage?.title ||
+        msg.templateButtonReplyMessage?.selectedDisplayText ||
+        ''
+    );
+}
+
+/**
+ * Resolve real phone digits even when modern WhatsApp delivers DMs using @lid JIDs.
+ */
+async function resolvePhoneDigitsFromMsg(sock, msg) {
+    const remoteJid = String(msg?.key?.remoteJid || '');
+    const candidates = [
+        msg?.key?.remoteJidAlt,
+        msg?.key?.senderPn,
+        msg?.key?.participantPn,
+        msg?.key?.participant,
+    ].filter(Boolean);
+
+    for (const candidate of candidates) {
+        const str = String(candidate);
+        if (!str.endsWith('@lid')) {
+            const normalized = normalizeWhatsAppDigits(str.split('@')[0].split(':')[0]);
+            if (normalized.length >= 8 && normalized.length <= 15) {
+                return normalized;
+            }
+        }
+    }
+
+    if (remoteJid.endsWith('@lid')) {
+        try {
+            const pnJid = await sock?.signalRepository?.lidMapping?.getPNForLID?.(remoteJid);
+            if (pnJid) {
+                const normalized = normalizeWhatsAppDigits(String(pnJid).split('@')[0].split(':')[0]);
+                if (normalized.length >= 8 && normalized.length <= 15) {
+                    return normalized;
+                }
+            }
+        } catch (_) {}
+    }
+
+    const raw = remoteJid.split('@')[0].split(':')[0];
+    return normalizeWhatsAppDigits(raw) || raw;
+}
 
 /**
  * Convert Arabic-Indic and Eastern Arabic-Indic digits to ASCII and normalize for WhatsApp JID.
@@ -136,6 +270,10 @@ function teardownExistingSocket(sessionData) {
         clearInterval(sessionData.keepAliveTimer);
         sessionData.keepAliveTimer = null;
     }
+    if (sessionData.syncHeartbeatTimer) {
+        clearTimeout(sessionData.syncHeartbeatTimer);
+        sessionData.syncHeartbeatTimer = null;
+    }
     if (sessionData.reconnectTimer) {
         clearTimeout(sessionData.reconnectTimer);
         sessionData.reconnectTimer = null;
@@ -151,24 +289,172 @@ function teardownExistingSocket(sessionData) {
 }
 
 async function notifyLaravel(payload) {
-    if (!LARAVEL_WEBHOOK_URL) return;
-    try {
-        const res = await fetch(LARAVEL_WEBHOOK_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Gateway-Secret': GATEWAY_SECRET,
-            },
-            body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-            logger.warn({ status: res.status, url: LARAVEL_WEBHOOK_URL, event: payload?.event }, 'Laravel webhook returned non-200');
+    if (!LARAVEL_WEBHOOK_URL) return null;
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            const res = await fetch(LARAVEL_WEBHOOK_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'User-Agent': 'Tedallal-WhatsApp-Gateway/1.0',
+                    'X-Gateway-Secret': GATEWAY_SECRET,
+                },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(22000),
+            });
+
+            gatewayTelemetry.lastWebhookStatus = res.status;
+
+            if (!res.ok) {
+                const errSnippet = await res.text().catch(() => '');
+                gatewayTelemetry.lastWebhookError = `HTTP ${res.status}: ${errSnippet.substring(0, 160)}`;
+                logger.warn({ status: res.status, attempt, url: LARAVEL_WEBHOOK_URL, event: payload?.event, body: errSnippet.substring(0, 200) }, 'Laravel webhook returned non-200');
+                if (res.status >= 500 && attempt < 2) {
+                    await new Promise((r) => setTimeout(r, 1000));
+                    continue;
+                }
+                return null;
+            }
+
+            gatewayTelemetry.lastWebhookError = null;
+            return await res.json().catch(() => null);
+        } catch (err) {
+            gatewayTelemetry.lastWebhookStatus = 0;
+            gatewayTelemetry.lastWebhookError = err?.message || 'Webhook request failed';
+            logger.warn({ err: err?.message, attempt, url: LARAVEL_WEBHOOK_URL, event: payload?.event }, 'Failed to notify Laravel webhook');
+            if (attempt < 2) {
+                await new Promise((r) => setTimeout(r, 1000));
+                continue;
+            }
+            return null;
         }
-        return await res.json().catch(() => null);
-    } catch (err) {
-        logger.warn({ err: err.message, url: LARAVEL_WEBHOOK_URL, event: payload?.event }, 'Failed to notify Laravel webhook');
-        return null;
     }
+
+    return null;
+}
+
+async function runSessionProbe(sessionData) {
+    if (!sessionData?.sock || sessionData.status !== 'connected' || sessionData.superseded) {
+        return { ok: false, reason: 'not_connected' };
+    }
+
+    try {
+        await sessionData.sock.sendPresenceUpdate('available');
+        const probeDigits = normalizeWhatsAppDigits(sessionData.phone || sessionData.sock.user?.id?.split(':')[0]?.split('@')[0]);
+        if (probeDigits.length >= 8) {
+            await Promise.race([
+                sessionData.sock.onWhatsApp(probeDigits),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('onWhatsApp probe timeout')), 6000)),
+            ]);
+        }
+        sessionData.consecutiveProbeFailures = 0;
+        gatewayTelemetry.lastProbeAt = new Date().toISOString();
+        return { ok: true };
+    } catch (probeErr) {
+        sessionData.consecutiveProbeFailures = (sessionData.consecutiveProbeFailures || 0) + 1;
+        logger.warn({
+            sessionId: sessionData.id,
+            failures: sessionData.consecutiveProbeFailures,
+            err: probeErr?.message,
+        }, 'Session live probe failed');
+
+        // Force clean reconnect if two consecutive server roundtrips fail on a silent half-open socket
+        if (sessionData.consecutiveProbeFailures >= 2 && sessionData.sock) {
+            logger.warn({ sessionId: sessionData.id }, 'Forcing socket reset after consecutive heartbeat probe failures');
+            try {
+                sessionData.sock.end(new Error('Heartbeat probe stalled'));
+            } catch (_) {}
+        }
+        return { ok: false, reason: probeErr?.message || 'probe_failed' };
+    }
+}
+
+async function dispatchSyncHeartbeat(sessionId, options = {}) {
+    const sId = normalizeSessionId(sessionId);
+    const sendSyncMessage = options.sendSyncMessage !== false;
+    let session = sessions.get(sId);
+
+    if ((!session || session.status === 'disconnected') && hasStoredCreds(sId)) {
+        startSession(sId, { preserveAttempts: true }).catch(() => {});
+        return { success: true, status: 'recovering', sync_message_sent: false };
+    }
+
+    if (session && session.status === 'connecting') {
+        session = await waitForConnectedSession(sId, 4500);
+    }
+
+    if (!session?.sock || session.status !== 'connected' || session.superseded) {
+        return { success: false, status: session?.status || 'disconnected', sync_message_sent: false };
+    }
+
+    const probe = await runSessionProbe(session);
+    if (!sendSyncMessage) {
+        return { success: probe.ok, status: session.status, probe_ok: probe.ok, sync_message_sent: false };
+    }
+
+    const ownDigits = normalizeWhatsAppDigits(session.phone || session.sock.user?.id?.split(':')[0]?.split('@')[0]);
+    if (ownDigits.length < 8) {
+        return { success: false, status: session.status, error: 'Missing own phone digits for self-chat heartbeat' };
+    }
+
+    const ownJid = `${ownDigits}@s.whatsapp.net`;
+    const nowIso = new Date().toISOString();
+    const syncText = `${SYNC_HEARTBEAT_PREFIX} — اتصال واتساب المنصة نشط ومتزامن (${nowIso.slice(0, 16).replace('T', ' ')} UTC)`;
+
+    rememberGatewayOutbound(null, ownJid, ownDigits, syncText);
+    const sent = await session.sock.sendMessage(ownJid, { text: syncText });
+    rememberGatewayOutbound(sent?.key?.id, ownJid, ownDigits, syncText);
+
+    gatewayTelemetry.lastHeartbeatAt = nowIso;
+    logger.info({ sessionId: sId, to: ownDigits, msgId: sent?.key?.id }, 'Synchronized self-chat heartbeat message dispatched');
+
+    if (sId === 'platform') {
+        await notifyLaravel({
+            event: 'session.heartbeat',
+            session_id: 'platform',
+            phone: ownDigits,
+            heartbeat_at: nowIso,
+            message_id: sent?.key?.id || null,
+        });
+    }
+
+    return {
+        success: true,
+        status: session.status,
+        phone: ownDigits,
+        heartbeat_at: nowIso,
+        message_id: sent?.key?.id || null,
+        sync_message_sent: true,
+    };
+}
+
+function scheduleNextSyncHeartbeat(sessionId) {
+    const sId = normalizeSessionId(sessionId);
+    const sessionData = sessions.get(sId);
+    if (!sessionData || sessionData.superseded || sId !== 'platform' || !PLATFORM_SYNC_HEARTBEAT_ENABLED) {
+        return;
+    }
+
+    if (sessionData.syncHeartbeatTimer) {
+        clearTimeout(sessionData.syncHeartbeatTimer);
+    }
+
+    const baseMs = PLATFORM_SYNC_HEARTBEAT_HOURS * 60 * 60 * 1000;
+    const jitterMs = Math.floor((Math.random() - 0.5) * 30 * 60 * 1000); // +/- 15 min jitter
+    const delayMs = Math.max(60 * 60 * 1000, baseMs + jitterMs);
+
+    sessionData.syncHeartbeatTimer = setTimeout(async () => {
+        if (sessionData.superseded) return;
+        try {
+            await dispatchSyncHeartbeat(sId, { sendSyncMessage: true });
+        } catch (err) {
+            logger.warn({ sessionId: sId, err: err?.message }, 'Scheduled sync heartbeat warning');
+        } finally {
+            scheduleNextSyncHeartbeat(sId);
+        }
+    }, delayMs);
 }
 
 async function startSession(sessionId, options = {}) {
@@ -189,7 +475,10 @@ async function startSession(sessionId, options = {}) {
 
         const sessionDir = getOrCreateSessionDir(sId);
         const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-        const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1043857760] }));
+        const { version } = await Promise.race([
+            fetchLatestBaileysVersion(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('Baileys version lookup timeout')), 5000)),
+        ]).catch(() => ({ version: [2, 3000, 1020608698] }));
 
         const sessionData = {
             id: sId,
@@ -200,6 +489,8 @@ async function startSession(sessionId, options = {}) {
             connectedAt: null,
             reconnectAttempts: prevReconnectAttempts,
             keepAliveTimer: null,
+            syncHeartbeatTimer: null,
+            consecutiveProbeFailures: 0,
             reconnectTimer: null,
             superseded: false,
         };
@@ -258,16 +549,14 @@ async function startSession(sessionId, options = {}) {
                 if (sessionData.keepAliveTimer) {
                     clearInterval(sessionData.keepAliveTimer);
                 }
-                sessionData.keepAliveTimer = setInterval(async () => {
-                    if (sessionData.status === 'connected' && sessionData.sock && !sessionData.superseded) {
-                        try {
-                            await sessionData.sock.sendPresenceUpdate('available');
-                            logger.debug({ sessionId: sId }, 'Dispatched keep-alive presence heartbeat');
-                        } catch (_) {
-                            logger.debug({ sessionId: sId }, 'Heartbeat presence ping warning');
-                        }
-                    }
-                }, 10 * 60 * 1000);
+                sessionData.consecutiveProbeFailures = 0;
+                sessionData.keepAliveTimer = setInterval(() => {
+                    runSessionProbe(sessionData).catch(() => {});
+                }, 8 * 60 * 1000);
+
+                if (isPlatform && PLATFORM_SYNC_HEARTBEAT_ENABLED) {
+                    scheduleNextSyncHeartbeat('platform');
+                }
 
                 await notifyLaravel({
                     event: 'session.connected',
@@ -292,6 +581,10 @@ async function startSession(sessionId, options = {}) {
                 if (sessionData.keepAliveTimer) {
                     clearInterval(sessionData.keepAliveTimer);
                     sessionData.keepAliveTimer = null;
+                }
+                if (sessionData.syncHeartbeatTimer) {
+                    clearTimeout(sessionData.syncHeartbeatTimer);
+                    sessionData.syncHeartbeatTimer = null;
                 }
 
                 if (isLoggedOut) {
@@ -322,20 +615,14 @@ async function startSession(sessionId, options = {}) {
                 }
 
                 sessionData.reconnectAttempts = (sessionData.reconnectAttempts || 0) + 1;
-                if (sessionData.reconnectAttempts > 12) {
-                    sessionData.status = 'disconnected';
-                    sessionData.sock = null;
-                    logger.error({ sessionId: sId, attempts: sessionData.reconnectAttempts }, 'Max reconnect attempts reached; marking session disconnected');
-                    await notifyLaravel({
-                        event: 'session.disconnected',
-                        session_id: isPlatform ? 'platform' : String(sId),
-                        restaurant_id: isPlatform ? null : sId,
-                    });
-                    return;
-                }
-
                 sessionData.status = 'connecting';
-                const delayMs = Math.min(1500 * Math.pow(2, sessionData.reconnectAttempts - 1), 30000);
+                const delayMs = sessionData.reconnectAttempts <= 10
+                    ? Math.min(1500 * Math.pow(2, sessionData.reconnectAttempts - 1), 30000)
+                    : 180000; // After initial burst, keep recovering every 3 minutes instead of dying permanently
+
+                if (sessionData.reconnectAttempts === 11) {
+                    logger.warn({ sessionId: sId, attempts: sessionData.reconnectAttempts }, 'Switching to steady 3-minute auto-reconnect recovery');
+                }
 
                 sessionData.reconnectTimer = setTimeout(() => {
                     if (sessionData.superseded) return;
@@ -354,28 +641,31 @@ async function startSession(sessionId, options = {}) {
                 if (!msg.message) continue;
 
                 const senderJid = msg.key.remoteJid;
-                if (!senderJid || senderJid.endsWith('@g.us') || senderJid === 'status@broadcast') continue;
+                if (!senderJid || senderJid.endsWith('@g.us') || senderJid === 'status@broadcast' || senderJid.endsWith('@broadcast')) continue;
 
-                const text = msg.message.conversation ||
-                    msg.message.extendedTextMessage?.text ||
-                    '';
+                const text = extractIncomingMessageText(msg.message);
+                if (!text.trim() || isSyncHeartbeatText(text)) continue;
 
-                if (!text.trim()) continue;
+                const cleanPhone = await resolvePhoneDigitsFromMsg(sock, msg);
 
-                const cleanPhone = senderJid.split('@')[0];
-
-                // Platform Owner Human Agent Takeover
+                // Platform Owner Human Agent Takeover (Ignore messages sent by the gateway bot itself!)
                 if (msg.key.fromMe) {
+                    if (isGatewayOutboundEcho(msg.key.id, senderJid, cleanPhone, text)) {
+                        logger.debug({ sessionId: sId, to: cleanPhone, msgId: msg.key.id }, 'Ignoring gateway-sent outbound echo');
+                        continue;
+                    }
+
                     if (isPlatform) {
                         const trimmedText = text.trim();
                         const isResumeCommand = /^(#تفعيل|#ذكاء|#تشغيل|\/resume|\/ai)$/i.test(trimmedText);
 
-                        logger.info({ sessionId: sId, to: cleanPhone, isResumeCommand, text: trimmedText.substring(0, 35) }, 'Platform Owner sent message from device (Human Takeover Event)');
+                        logger.info({ sessionId: sId, to: cleanPhone, jid: senderJid, isResumeCommand, text: trimmedText.substring(0, 35) }, 'Platform Owner sent message from device (Human Takeover Event)');
 
                         notifyLaravel({
                             event: isResumeCommand ? 'platform_message.owner_resumed_ai' : 'platform_message.sent_by_owner',
                             session_id: 'platform',
                             to: cleanPhone,
+                            jid: senderJid,
                             text: trimmedText,
                             timestamp: msg.messageTimestamp,
                         }).catch(() => {});
@@ -384,13 +674,17 @@ async function startSession(sessionId, options = {}) {
                 }
 
                 const senderName = msg.pushName || msg.verifiedBizName || null;
-                logger.info({ sessionId: sId, from: cleanPhone, senderName, text: text.substring(0, 40) }, `Inbound message to ${isPlatform ? 'Platform Owner' : 'restaurant'}`);
+                if (isPlatform) {
+                    gatewayTelemetry.lastInboundAt = new Date().toISOString();
+                }
+                logger.info({ sessionId: sId, from: cleanPhone, jid: senderJid, senderName, text: text.substring(0, 40) }, `Inbound message to ${isPlatform ? 'Platform Owner' : 'restaurant'}`);
 
                 const hookRes = await notifyLaravel({
                     event: isPlatform ? 'platform_message.received' : 'message.received',
                     session_id: isPlatform ? 'platform' : String(sId),
                     restaurant_id: isPlatform ? null : sId,
                     from: cleanPhone,
+                    sender_jid: senderJid,
                     sender_name: senderName,
                     text,
                     timestamp: msg.messageTimestamp,
@@ -398,14 +692,19 @@ async function startSession(sessionId, options = {}) {
 
                 if (hookRes && hookRes.auto_reply_text) {
                     try {
-                        await sock.presenceSubscribe(senderJid);
-                        await sock.sendPresenceUpdate('composing', senderJid);
+                        rememberGatewayOutbound(null, senderJid, cleanPhone, hookRes.auto_reply_text);
+                        await sock.presenceSubscribe(senderJid).catch(() => {});
+                        await sock.sendPresenceUpdate('composing', senderJid).catch(() => {});
                         const typingDelay = Math.floor(Math.random() * 1000) + 1500;
                         await new Promise((r) => setTimeout(r, typingDelay));
-                        await sock.sendPresenceUpdate('paused', senderJid);
+                        await sock.sendPresenceUpdate('paused', senderJid).catch(() => {});
 
-                        await sock.sendMessage(senderJid, { text: hookRes.auto_reply_text });
-                        logger.info({ sessionId: sId, to: cleanPhone }, 'Auto-reply dispatched successfully');
+                        const sent = await sock.sendMessage(senderJid, { text: hookRes.auto_reply_text });
+                        rememberGatewayOutbound(sent?.key?.id, senderJid, cleanPhone, hookRes.auto_reply_text);
+                        if (isPlatform) {
+                            gatewayTelemetry.lastReplyAt = new Date().toISOString();
+                        }
+                        logger.info({ sessionId: sId, to: cleanPhone, msgId: sent?.key?.id }, 'Auto-reply dispatched successfully');
                     } catch (replyErr) {
                         logger.warn({ err: replyErr.message, sessionId: sId }, 'Failed to dispatch auto-reply');
                     }
@@ -507,6 +806,7 @@ app.get('/health', (req, res) => {
         active_sessions: sessions.size,
         connected_sessions: sessionSummaries.filter((s) => s.status === 'connected').length,
         sessions: sessionSummaries,
+        telemetry: gatewayTelemetry,
         uptime_seconds: Math.floor(process.uptime()),
     });
 });
@@ -537,7 +837,31 @@ app.get('/api/session/:id/status', async (req, res) => {
         qr_code: session.qr,
         phone: session.phone,
         connected_at: session.connectedAt,
+        telemetry: isPlatformStatusRequest(sId) ? gatewayTelemetry : undefined,
     });
+});
+
+function isPlatformStatusRequest(sId) {
+    return sId === 'platform';
+}
+
+// Dispatch active probe + optional synchronized self-chat keep-alive heartbeat
+app.post('/api/session/:id/heartbeat', async (req, res) => {
+    const sId = normalizeSessionId(req.params.id);
+    const sendSyncMessage = req.body?.send_sync_message !== false;
+
+    try {
+        const result = await dispatchSyncHeartbeat(sId, { sendSyncMessage });
+        const statusCode = result.success ? 200 : 400;
+        res.status(statusCode).json(result);
+    } catch (err) {
+        logger.error({ err: err?.message, sessionId: sId }, 'Session heartbeat dispatch failed');
+        res.status(500).json({
+            success: false,
+            error_code: 'heartbeat_failed',
+            message: err?.message || 'Failed to dispatch WhatsApp heartbeat',
+        });
+    }
 });
 
 // Start or request pairing QR code
@@ -666,7 +990,9 @@ app.post('/api/messages/send', async (req, res) => {
             await session.sock.sendPresenceUpdate('paused', targetJid).catch(() => {});
         }
 
+        rememberGatewayOutbound(null, targetJid, digits, text);
         const sent = await session.sock.sendMessage(targetJid, { text });
+        rememberGatewayOutbound(sent?.key?.id, targetJid, digits, text);
 
         logger.info({ sessionId: sId, to: digits, jid: targetJid, msgId: sent?.key?.id }, 'Message sent successfully');
 
@@ -685,9 +1011,26 @@ app.post('/api/messages/send', async (req, res) => {
     }
 });
 
+process.on('unhandledRejection', (err) => {
+    logger.error({ err: err?.message || String(err) }, 'Unhandled promise rejection in WhatsApp gateway');
+});
+
+process.on('uncaughtException', (err) => {
+    logger.error({ err: err?.message || String(err) }, 'Uncaught exception in WhatsApp gateway');
+});
+
 app.listen(PORT, HOST, () => {
     logger.info({ port: PORT, host: HOST, webhook: LARAVEL_WEBHOOK_URL }, `Tedallal WhatsApp Gateway running on http://${HOST}:${PORT}`);
     resumePersistedSessions().catch((err) => {
         logger.error({ err }, 'Error during session persistence recovery');
     });
+    setInterval(() => {
+        const platform = sessions.get('platform');
+        if (hasStoredCreds('platform') && (!platform || platform.status === 'disconnected')) {
+            logger.info('Watchdog: recovering persisted Platform WhatsApp session...');
+            startSession('platform', { preserveAttempts: true }).catch((err) => {
+                logger.warn({ err: err?.message }, 'Watchdog failed to recover Platform session');
+            });
+        }
+    }, 5 * 60 * 1000);
 });
