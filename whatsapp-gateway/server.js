@@ -617,6 +617,11 @@ async function startSession(sessionId, options = {}) {
                     sessionData.status = 'scan_qr';
                     sessionData.reconnectAttempts = 0;
                     logger.info({ sessionId: sId }, `New QR generated for ${isPlatform ? 'Platform Owner' : 'restaurant'}`);
+                    notifyLaravel({
+                        event: 'session.qr_ready',
+                        session_id: isPlatform ? 'platform' : String(sId),
+                        restaurant_id: isPlatform ? null : sId,
+                    }).catch(() => {});
                 } catch (qrErr) {
                     logger.error({ err: qrErr, sessionId: sId }, 'Failed to generate QR data URL');
                 }
@@ -933,6 +938,86 @@ app.get('/api/session/:id/status', async (req, res) => {
 function isPlatformStatusRequest(sId) {
     return sId === 'platform';
 }
+
+// Verify whether a recipient phone number is registered on WhatsApp
+app.post('/api/session/:id/check-number', async (req, res) => {
+    const sId = normalizeSessionId(req.params.id);
+    const digits = normalizeWhatsAppDigits(req.body?.phone);
+    if (digits.length < 8 || digits.length > 15) {
+        return res.status(422).json({ success: false, exists: false, message: 'Invalid phone number' });
+    }
+
+    let session = sessions.get(sId);
+    if (!session && hasStoredCreds(sId)) {
+        session = await startSession(sId);
+    }
+    if (session && session.status === 'connecting') {
+        session = await waitForConnectedSession(sId, 4500);
+    }
+    if (!session?.sock || session.status !== 'connected') {
+        return res.status(400).json({
+            success: false,
+            error_code: 'session_not_connected',
+            message: `WhatsApp session (${sId}) is not connected`,
+        });
+    }
+
+    try {
+        const waResults = await Promise.race([
+            session.sock.onWhatsApp(digits),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('onWhatsApp timeout')), 5000)),
+        ]);
+        const entry = Array.isArray(waResults) && waResults.length > 0 ? waResults[0] : null;
+        return res.json({
+            success: true,
+            exists: entry ? entry.exists !== false : false,
+            jid: entry?.jid || null,
+            phone: digits,
+        });
+    } catch (err) {
+        return res.status(503).json({
+            success: false,
+            error_code: 'lookup_failed',
+            message: err?.message || 'WhatsApp lookup failed',
+        });
+    }
+});
+
+// Trigger human typing / presence simulation for a target recipient
+app.post('/api/session/:id/presence', async (req, res) => {
+    const sId = normalizeSessionId(req.params.id);
+    const digits = normalizeWhatsAppDigits(req.body?.phone);
+    const presence = ['composing', 'paused', 'available'].includes(req.body?.presence)
+        ? req.body.presence
+        : 'composing';
+    const durationMs = Math.max(0, Math.min(5000, parseInt(req.body?.duration_ms || '0', 10) || 0));
+
+    if (digits.length < 8 || digits.length > 15) {
+        return res.status(422).json({ success: false, message: 'Invalid phone number' });
+    }
+
+    const session = sessions.get(sId);
+    if (!session?.sock || session.status !== 'connected') {
+        return res.status(400).json({
+            success: false,
+            error_code: 'session_not_connected',
+            message: `WhatsApp session (${sId}) is not connected`,
+        });
+    }
+
+    const targetJid = `${digits}@s.whatsapp.net`;
+    try {
+        await session.sock.presenceSubscribe(targetJid).catch(() => {});
+        await session.sock.sendPresenceUpdate(presence, targetJid);
+        if (presence === 'composing' && durationMs > 0) {
+            await new Promise((r) => setTimeout(r, durationMs));
+            await session.sock.sendPresenceUpdate('paused', targetJid).catch(() => {});
+        }
+        return res.json({ success: true, presence, duration_ms: durationMs });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err?.message || 'Presence update failed' });
+    }
+});
 
 // Dispatch active probe + optional synchronized self-chat keep-alive heartbeat
 app.post('/api/session/:id/heartbeat', async (req, res) => {

@@ -30,11 +30,17 @@ class Restaurant extends Model
         'navbar_image',
         'features',
         'whatsapp_status',
+        'whatsapp_driver',
+        'whatsapp_cloud_config',
         'whatsapp_phone',
         'whatsapp_connected_at',
         'whatsapp_auto_reply_enabled',
         'whatsapp_auto_reply_message',
         'whatsapp_expiring_reminders_enabled',
+    ];
+
+    protected $hidden = [
+        'whatsapp_cloud_config',
     ];
 
     protected $attributes = [
@@ -70,10 +76,17 @@ class Restaurant extends Model
             'is_trial' => 'boolean',
             'grace_hours' => 'integer',
             'agreed_price' => 'decimal:2',
+            'whatsapp_cloud_config' => 'encrypted:array',
             'whatsapp_connected_at' => 'datetime',
             'whatsapp_auto_reply_enabled' => 'boolean',
             'whatsapp_expiring_reminders_enabled' => 'boolean',
         ];
+    }
+
+    public function resolveWhatsappDriver(): string
+    {
+        $driver = (string) ($this->whatsapp_driver ?: config('whatsapp.driver', 'qr'));
+        return in_array($driver, ['qr', 'cloud_api'], true) ? $driver : 'qr';
     }
 
     public function isPrepaid(): bool

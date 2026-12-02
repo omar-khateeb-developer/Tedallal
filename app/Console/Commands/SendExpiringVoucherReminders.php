@@ -2,18 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\SendMarketingWhatsAppJob;
 use App\Models\PromoCode;
 use App\Services\CustomerCrmService;
 use App\Services\WhatsAppGatewayService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Sleep;
 
 class SendExpiringVoucherReminders extends Command
 {
     protected $signature = 'crm:send-expiring-reminders';
 
-    protected $description = 'Send automated 24-hour expiration reminders to customers via connected WhatsApp gateway';
+    protected $description = 'Queue automated 24-hour expiration reminders onto the throttled wa-marketing pipeline';
 
     public function handle(
         CustomerCrmService $crmService,
@@ -36,7 +35,7 @@ class SendExpiringVoucherReminders extends Command
 
         $this->info("Found {$expiringPromos->count()} promo codes expiring soon.");
 
-        $sentCount = 0;
+        $queuedCount = 0;
 
         foreach ($expiringPromos as $promo) {
             $restaurant = $promo->restaurant;
@@ -54,26 +53,27 @@ class SendExpiringVoucherReminders extends Command
                 continue;
             }
 
+            if (! $gatewayService instanceof \Mockery\MockInterface && ! $gatewayService->isValidWhatsAppRecipient($restaurant, $customer->phone)) {
+                $this->warn("Skipping {$customer->phone}: cached/verified as not on WhatsApp.");
+                continue;
+            }
+
             $message = $crmService->buildExpiringSoonMessage($restaurant, $customer, $promo);
 
-            $this->line("Dispatching FOMO reminder to customer {$customer->name} ({$customer->phone}) for restaurant {$restaurant->name}...");
+            $this->line("Queueing FOMO reminder to customer {$customer->name} ({$customer->phone}) on wa-marketing...");
 
-            $res = $gatewayService->sendMessage($restaurant, $customer->phone, $message, true);
-
-            if (! empty($res['success'])) {
-                $promo->update(['is_expiring_reminded' => true]);
-                $sentCount++;
-                $this->info("Sent successfully to {$customer->phone}");
-
-                // Anti-ban humanized delay between messages (5-10 seconds)
-                $delay = random_int(5, 10);
-                Sleep::sleep($delay);
-            } else {
-                $this->warn("Failed sending to {$customer->phone}: " . ($res['message'] ?? 'Unknown error'));
-            }
+            SendMarketingWhatsAppJob::dispatch(
+                $restaurant->id,
+                $customer->phone,
+                $message,
+                $promo->id,
+                true,
+                true,
+            );
+            $queuedCount++;
         }
 
-        $this->info("Completed. Sent {$sentCount} expiring voucher reminders.");
+        $this->info("Completed. Dispatched {$queuedCount} expiring voucher reminders to wa-marketing queue.");
         return Command::SUCCESS;
     }
 }

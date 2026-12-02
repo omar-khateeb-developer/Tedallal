@@ -35,16 +35,27 @@ class WhatsAppController extends ApiController
         }
 
         $session = $this->gatewayService->getSessionStatus($restaurant);
+        $governance = $this->gatewayService->governance();
 
         return $this->success([
             'status' => $session['status'],
             'qr_code' => $session['qr_code'],
             'phone' => $session['phone'] ?: $restaurant->whatsapp_phone,
             'connected_at' => $session['connected_at'] ?: $restaurant->whatsapp_connected_at?->format('Y-m-d h:i A'),
+            'driver' => $restaurant->resolveWhatsappDriver(),
             'has_ai_reply_feature' => $restaurant->hasWhatsappAiReplyFeature(),
             'auto_reply_enabled' => (bool) $restaurant->whatsapp_auto_reply_enabled,
             'auto_reply_message' => $restaurant->whatsapp_auto_reply_message,
             'expiring_reminders_enabled' => (bool) $restaurant->whatsapp_expiring_reminders_enabled,
+            'governance' => [
+                'warmup_day' => $governance->getWarmupDay($restaurant),
+                'daily_sent' => $governance->getDailySentCount($restaurant),
+                'daily_limit' => $governance->getDailyQuotaLimit($restaurant),
+                'remaining_quota' => $governance->remainingDailyQuota($restaurant),
+                'circuit_open' => $governance->isCircuitOpen($restaurant),
+                'consecutive_failures' => $governance->getConsecutiveFailures($restaurant),
+                'alert' => $governance->getTenantAlert($restaurant),
+            ],
         ]);
     }
 

@@ -57,6 +57,12 @@ class WhatsAppWebhookController extends Controller
                 return response()->json(['success' => true]);
             }
 
+            if ($event === 'session.qr_ready') {
+                Setting::set('platform_whatsapp_status', 'scan_qr');
+
+                return response()->json(['success' => true]);
+            }
+
             if ($event === 'session.heartbeat') {
                 $heartbeatAt = trim((string) $request->input('heartbeat_at')) ?: now()->toIso8601String();
                 Setting::set('platform_whatsapp_last_sync_at', $heartbeatAt);
@@ -360,6 +366,12 @@ class WhatsAppWebhookController extends Controller
                 'whatsapp_phone' => null,
                 'whatsapp_connected_at' => null,
             ]);
+
+            return response()->json(['success' => true]);
+        }
+
+        if ($event === 'session.qr_ready') {
+            $restaurant->update(['whatsapp_status' => 'scan_qr']);
 
             return response()->json(['success' => true]);
         }

@@ -6,6 +6,7 @@ use App\Models\OrderWheelToken;
 use App\Models\PromoCode;
 use App\Models\Restaurant;
 use App\Models\RestaurantCustomer;
+use App\Services\WhatsApp\SpintaxParser;
 use App\Support\MoneyCalculator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,10 +15,35 @@ use Illuminate\Validation\ValidationException;
 final class CustomerCrmService
 {
     private const BLOCKED_FAKE_NAMES = [
-        'test', 'testing', 'asdf', 'qwer', 'zxcv', 'admin', 'user', 'guest',
-        'customer', 'client', 'none', 'null', 'na', 'anonymous', 'demo',
-        'تجربة', 'تيست', 'تست', 'مستخدم', 'زبون', 'عميل', 'ضيف', 'بدون',
-        'لايوجد', 'لا يوجد', 'غير معروف', 'مجهول', 'فلان', 'اسم',
+        'test',
+        'testing',
+        'asdf',
+        'qwer',
+        'zxcv',
+        'admin',
+        'user',
+        'guest',
+        'customer',
+        'client',
+        'none',
+        'null',
+        'na',
+        'anonymous',
+        'demo',
+        'تجربة',
+        'تيست',
+        'تست',
+        'مستخدم',
+        'زبون',
+        'عميل',
+        'ضيف',
+        'بدون',
+        'لايوجد',
+        'لا يوجد',
+        'غير معروف',
+        'مجهول',
+        'فلان',
+        'اسم',
     ];
 
     private const BLOCKED_SEQUENTIAL_PHONES = [
@@ -78,10 +104,26 @@ final class CustomerCrmService
     {
         // Convert Arabic/Persian numerals to standard ASCII digits
         $converted = strtr($rawPhone, [
-            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0',
+            '١' => '1',
+            '٢' => '2',
+            '٣' => '3',
+            '٤' => '4',
+            '٥' => '5',
+            '٦' => '6',
+            '٧' => '7',
+            '٨' => '8',
+            '٩' => '9',
+            '۰' => '0',
+            '۱' => '1',
+            '۲' => '2',
+            '۳' => '3',
+            '۴' => '4',
+            '۵' => '5',
+            '۶' => '6',
+            '۷' => '7',
+            '۸' => '8',
+            '۹' => '9',
         ]);
 
         // Strip spaces, dashes, parentheses
@@ -333,30 +375,23 @@ final class CustomerCrmService
             $msg .= "\n🌟 يسعدنا تجدد زيارة حضرتك! هذه الزيارة رقم ({$visits}) في مطعمنا «{$restaurant->name}».\n";
         }
 
-        $msg .= "\n✨ نتطلع لخدمتكم دائماً بكل حب!\n⚡ Powered by: www.tedallal.tech";
+        $msg .= "\n{✨ نتطلع لخدمتكم دائماً بكل حب!|🌟 يشرفنا استقبالكم دائماً بأعلى معايير الضيافة!|🍽️ أهلاً بكم دائماً في مطعمنا!}\n⚡ Powered by: www.tedallal.tech";
 
-        return $msg;
+        return SpintaxParser::parse($msg);
     }
 
     private function getRandomVoucherGreeting(string $customerName, string $restaurantName): string
     {
-        $templates = [
-            "🎁 أهلاً بحضرتك {$customerName}! ألف مبروك الفوز معنا في مطعمنا «{$restaurantName}» 🎉",
-            "✨ أهلاً بحضرتك {$customerName}! يسعدنا تهنئة حضرتك بالفوز اليوم في مطعم «{$restaurantName}» 🌟",
-            "🎉 أهلاً بحضرتك {$customerName}! لقد فزت معنا بهدية مميزة في مطعمنا «{$restaurantName}» 🥳",
-            "🌟 أهلاً بحضرتك {$customerName}! نبارك لحضرتك الحصول على الهدية المميزة من «{$restaurantName}» 🎁",
-        ];
-        return $templates[array_rand($templates)];
+        return SpintaxParser::parse(
+            "{🎁 أهلاً بحضرتك {$customerName}! ألف مبروك الفوز معنا في مطعمنا «{$restaurantName}» 🎉|✨ أهلاً بحضرتك {$customerName}! يسعدنا تهنئة حضرتك بالفوز اليوم في مطعم «{$restaurantName}» 🌟|🎉 أهلاً بحضرتك {$customerName}! لقد فزت معنا بهدية مميزة في مطعمنا «{$restaurantName}» 🥳|🌟 أهلاً بحضرتك {$customerName}! نبارك لحضرتك الحصول على الهدية المميزة من «{$restaurantName}» 🎁}"
+        );
     }
 
     private function getRandomReminderGreeting(string $customerName, string $restaurantName): string
     {
-        $templates = [
-            "أهلاً بحضرتك {$customerName} 👋 نود تذكير حضرتك من مطعمنا «{$restaurantName}» بأن لديك هدية خاصة منتظرة! ✨",
-            "أهلاً بحضرتك {$customerName} 🌸 من مطعم «{$restaurantName}» نذكّرك بخصمك الرائع قبل انتهاء المدة!",
-            "أهلاً بحضرتك {$customerName} 🌟 لا تنسَ أن لدى حضرتك خصماً مميزاً في مطعم «{$restaurantName}» يسعدنا تشريفكم!",
-        ];
-        return $templates[array_rand($templates)];
+        return SpintaxParser::parse(
+            "{أهلاً بحضرتك {$customerName} 👋 نود تذكير حضرتك من مطعمنا «{$restaurantName}» بأن لديك هدية خاصة منتظرة! ✨|أهلاً بحضرتك {$customerName} 🌸 من مطعم «{$restaurantName}» نذكّرك بخصمك الرائع قبل انتهاء المدة!|أهلاً بحضرتك {$customerName} 🌟 لا تنسَ أن لدى حضرتك خصماً مميزاً في مطعم «{$restaurantName}» يسعدنا تشريفكم!}"
+        );
     }
 
     /**
@@ -409,11 +444,13 @@ final class CustomerCrmService
         $baseUrl = rtrim((string) config('app.url', 'https://tedallal.tech'), '/');
         $menuUrl = "{$baseUrl}/m/{$restaurant->slug}?coupon={$promo->code}";
 
-        return "⏳ أهلاً بحضرتك {$customer->name}! تنبيه ينتهي قريباً ✨\n\n"
+        $template = "⏳ {أهلاً|مرحباً|يسعد مساؤك} بحضرتك {$customer->name}! {تنبيه ينتهي قريباً|تذكير ودي قبل انتهاء الصلاحية} ✨\n\n"
             . "نود تذكير حضرتك بأن الخصم الخاص ({$discountLabel}) من مطعم «{$restaurant->name}» سينتهي غداً بتاريخ: {$expiresText}!\n\n"
             . "🎟️ كود الخصم الخاص بك: {$promo->code}\n"
-            . "📲 اطلب واستفد من الخصم فوراً من الرابط:\n{$menuUrl}\n\n"
-            . "يسعدنا جداً تشريف حضرتك أو طلبك اليوم قبل انتهاء الصلاحية 🎉";
+            . "📲 {اطلب واستفد من الخصم فوراً|تصفح المنيو وفعّل الخصم مباشرة} من الرابط:\n{$menuUrl}\n\n"
+            . "{نتطلع لخدمتك قريباً|بانتظار تشريفك لنا} ✨";
+
+        return SpintaxParser::parse($template);
     }
 
     /**
@@ -567,4 +604,3 @@ final class CustomerCrmService
         ];
     }
 }
-

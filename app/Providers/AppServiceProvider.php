@@ -35,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(\App\Services\RestaurantContext::class);
+        $this->app->singleton(\App\Services\WhatsApp\WhatsAppManager::class);
+        $this->app->bind(\App\Contracts\WhatsAppGatewayInterface::class, function ($app) {
+            return $app->make(\App\Services\WhatsApp\WhatsAppManager::class)->driver();
+        });
     }
 
     public function boot(): void
@@ -136,6 +140,22 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'يرجى الانتظار لحظات قبل بدء جلسة جديدة لهذه الطاولة.',
                 ], 429, $headers);
             });
+        });
+
+        // 5. محدد معدل الإرسال المعزول لكل مطعم عبر واتساب (رسالة واحدة كل 8-15 ثانية)
+        RateLimiter::for('whatsapp-tenant', function (object $job) {
+            $tenantKey = property_exists($job, 'restaurantId') ? (string) $job->restaurantId : 'platform';
+            $decaySeconds = max(8, min(15, (int) config('whatsapp.governance.tenant_min_interval_seconds', 10)));
+
+            return Limit::perSecond(1, $decaySeconds)->by("wa-tenant:{$tenantKey}");
+        });
+
+        // 6. محدد رسائل الحملات والتسويق عبر واتساب (رسالة واحدة كل 30-60 ثانية لكل مطعم)
+        RateLimiter::for('whatsapp-marketing', function (object $job) {
+            $tenantKey = property_exists($job, 'restaurantId') ? (string) $job->restaurantId : 'platform';
+            $decaySeconds = max(30, min(60, (int) config('whatsapp.governance.marketing_min_interval_seconds', 45)));
+
+            return Limit::perSecond(1, $decaySeconds)->by("wa-marketing:{$tenantKey}");
         });
     }
 }

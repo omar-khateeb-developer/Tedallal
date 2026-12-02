@@ -2,62 +2,48 @@
 
 namespace App\Http\Controllers\Api\SuperAdmin;
 
+use App\Contracts\WhatsAppGatewayInterface;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Setting;
 use App\Services\WhatsAppGatewayService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class PlatformWhatsAppController extends ApiController
 {
-    private string $baseUrl;
-    private string $secret;
-
-    public function __construct()
-    {
-        $this->baseUrl = rtrim((string) config('whatsapp.gateway_url', 'http://127.0.0.1:8082'), '/');
-        $this->secret = (string) config('whatsapp.gateway_secret', '');
-    }
+    public function __construct(
+        private readonly WhatsAppGatewayInterface $gatewayDriver,
+        private readonly WhatsAppGatewayService $gatewayService,
+    ) {}
 
     /**
      * Get live status and pairing QR code for the Platform Owner's WhatsApp session.
      */
     public function status(): JsonResponse
     {
-        $liveStatus = 'disconnected';
-        $qrCode = null;
+        $live = $this->gatewayDriver->getSessionStatus('platform');
+        $gatewayReachable = (bool) ($live['gateway_reachable'] ?? false);
+        $gatewayTelemetry = is_array($live['telemetry'] ?? null) ? $live['telemetry'] : [];
+
         $phone = Setting::get('platform_whatsapp_phone');
         $connectedAt = Setting::get('platform_whatsapp_connected_at');
-        $gatewayReachable = false;
-        $gatewayTelemetry = [];
 
-        try {
-            $response = Http::connectTimeout(2)->timeout(5)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->get("{$this->baseUrl}/api/session/platform/status");
-
-            if ($response->successful()) {
-                $gatewayReachable = true;
-                $data = $response->json();
-                $liveStatus = $data['status'] ?? 'disconnected';
-                $qrCode = $data['qr_code'] ?? null;
-                $gatewayTelemetry = is_array($data['telemetry'] ?? null) ? $data['telemetry'] : [];
-                if (! empty($data['phone'])) {
-                    $phone = $data['phone'];
-                    Setting::set('platform_whatsapp_phone', $phone);
-                }
-                if (! empty($data['connected_at'])) {
-                    $connectedAt = $data['connected_at'];
-                    Setting::set('platform_whatsapp_connected_at', $connectedAt);
-                }
-                Setting::set('platform_whatsapp_status', $liveStatus);
+        if ($gatewayReachable) {
+            $liveStatus = (string) ($live['status'] ?? 'disconnected');
+            $qrCode = $live['qr_code'] ?? null;
+            if (! empty($live['phone'])) {
+                $phone = (string) $live['phone'];
+                Setting::set('platform_whatsapp_phone', $phone);
             }
-        } catch (\Throwable $e) {
-            Log::debug('Failed to fetch platform WhatsApp status: ' . $e->getMessage());
-            $liveStatus = Setting::get('platform_whatsapp_status', 'disconnected');
+            if (! empty($live['connected_at'])) {
+                $connectedAt = (string) $live['connected_at'];
+                Setting::set('platform_whatsapp_connected_at', $connectedAt);
+            }
+            Setting::set('platform_whatsapp_status', $liveStatus);
+        } else {
+            $liveStatus = (string) Setting::get('platform_whatsapp_status', 'disconnected');
+            $qrCode = null;
         }
 
         $laravelDiagnostics = (array) Cache::get('platform_wa_diagnostics', []);
@@ -136,32 +122,23 @@ class PlatformWhatsAppController extends ApiController
      */
     public function connect(): JsonResponse
     {
-        try {
-            $response = Http::timeout(15)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/session/platform/start");
+        $result = $this->gatewayDriver->startSession('platform');
 
-            if ($response->successful()) {
-                $data = $response->json();
-                return $this->success([
-                    'status' => $data['status'] ?? 'scan_qr',
-                    'qr_code' => $data['qr_code'] ?? null,
-                    'phone' => $data['phone'] ?? null,
-                    'connected_at' => $data['connected_at'] ?? null,
-                ]);
-            }
-
-            return response()->json([
-                'success' => false,
-                'message' => $response->json('message') ?? 'تعذر بدء جلسة واتساب إدارة المنصة.',
-            ], 500);
-        } catch (\Throwable $e) {
-            Log::error('Failed to start platform WhatsApp session: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'بوابة الواتساب غير متاحة حالياً على السيرفر.',
-            ], 503);
+        if (! empty($result['success'])) {
+            return $this->success([
+                'status' => $result['status'] ?? 'scan_qr',
+                'qr_code' => $result['qr_code'] ?? null,
+                'phone' => $result['phone'] ?? null,
+                'connected_at' => $result['connected_at'] ?? null,
+            ]);
         }
+
+        $status = ($result['message'] ?? '') === 'بوابة الواتساب غير متاحة حالياً على السيرفر.' ? 503 : 500;
+
+        return response()->json([
+            'success' => false,
+            'message' => $result['message'] ?? 'تعذر بدء جلسة واتساب إدارة المنصة.',
+        ], $status);
     }
 
     /**
@@ -169,13 +146,7 @@ class PlatformWhatsAppController extends ApiController
      */
     public function disconnect(): JsonResponse
     {
-        try {
-            Http::timeout(10)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/session/platform/logout");
-        } catch (\Throwable $e) {
-            Log::warning('Platform WhatsApp logout warning: ' . $e->getMessage());
-        }
+        $this->gatewayDriver->logoutSession('platform');
 
         Setting::set('platform_whatsapp_status', 'disconnected');
         Setting::set('platform_whatsapp_phone', null);
@@ -221,9 +192,9 @@ class PlatformWhatsAppController extends ApiController
     /**
      * Dispatch an immediate active probe + synchronized self-chat heartbeat for the Platform WhatsApp session.
      */
-    public function triggerHeartbeat(WhatsAppGatewayService $gatewayService): JsonResponse
+    public function triggerHeartbeat(): JsonResponse
     {
-        $result = $gatewayService->sendPlatformHeartbeat(true);
+        $result = $this->gatewayService->sendPlatformHeartbeat(true);
 
         if (! empty($result['success'])) {
             return $this->success([
@@ -251,32 +222,18 @@ class PlatformWhatsAppController extends ApiController
         $testMsg = "👑 رسالة تجريبية ناجحة من منصة «تدلّل»!\n\n"
             . "تم ربط رقم واتساب إدارة المنصة بنجاح. المساعد التنفيذي الذكي جاهز الآن لاستقبال أصحاب المطاعم والرد على استفساراتهم باحترافية ✨";
 
-        try {
-            $response = Http::timeout(15)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/messages/send", [
-                    'session_id' => 'platform',
-                    'phone' => $phone,
-                    'text' => $testMsg,
-                    'simulate_typing' => true,
-                ]);
+        $result = $this->gatewayService->sendPlatformMessage($phone, $testMsg, true);
 
-            if ($response->successful()) {
-                return $this->success([
-                    'message' => 'تم إرسال الرسالة التجريبية بنجاح من رقم إدارة المنصة.',
-                    'message_id' => $response->json('message_id'),
-                ]);
-            }
-
-            return response()->json([
-                'success' => false,
-                'message' => $response->json('message') ?? 'تعذر إرسال الرسالة التجريبية.',
-            ], 422);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'تعذر الاتصال ببوابة الواتساب: ' . $e->getMessage(),
-            ], 500);
+        if (! empty($result['success'])) {
+            return $this->success([
+                'message' => 'تم إرسال الرسالة التجريبية بنجاح من رقم إدارة المنصة.',
+                'message_id' => $result['message_id'] ?? null,
+            ]);
         }
+
+        return response()->json([
+            'success' => false,
+            'message' => $result['message'] ?? 'تعذر إرسال الرسالة التجريبية.',
+        ], 422);
     }
 }

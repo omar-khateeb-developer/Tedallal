@@ -1,39 +1,47 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
+use App\Contracts\WhatsAppGatewayInterface;
+use App\Jobs\SendMarketingWhatsAppJob;
+use App\Jobs\SendTransactionalWhatsAppJob;
 use App\Models\Restaurant;
+use App\Models\RestaurantCustomer;
 use App\Models\Setting;
+use App\Services\WhatsApp\SpintaxParser;
+use App\Services\WhatsApp\WhatsAppGovernanceService;
+use App\Services\WhatsApp\WhatsAppManager;
 use App\Support\PhoneNormalizer;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class WhatsAppGatewayService
 {
-    private string $baseUrl;
-    private string $secret;
-    private int $timeout;
+    private readonly WhatsAppManager $manager;
 
-    public function __construct()
+    private readonly WhatsAppGovernanceService $governance;
+
+    public function __construct(
+        ?WhatsAppManager $manager = null,
+        ?WhatsAppGovernanceService $governance = null,
+    ) {
+        $this->manager = $manager ?? app(WhatsAppManager::class);
+        $this->governance = $governance ?? app(WhatsAppGovernanceService::class);
+    }
+
+    public function governance(): WhatsAppGovernanceService
     {
-        $this->baseUrl = rtrim((string) config('whatsapp.gateway_url', 'http://127.0.0.1:8082'), '/');
-        $this->secret = (string) config('whatsapp.gateway_secret', '');
-        $this->timeout = (int) config('whatsapp.timeout', 15);
+        return $this->governance;
     }
 
     /**
-     * Check if the WhatsApp microservice is reachable and healthy.
+     * Check if the default WhatsApp microservice is reachable and healthy.
      */
     public function isAvailable(): bool
     {
-        try {
-            $response = Http::timeout(3)->get("{$this->baseUrl}/health");
-            return $response->successful() && ($response->json('status') === 'UP');
-        } catch (\Throwable $e) {
-            Log::debug('WhatsApp gateway health check failed: ' . $e->getMessage());
-            return false;
-        }
+        return $this->defaultDriver()->isAvailable();
     }
 
     /**
@@ -43,24 +51,19 @@ class WhatsAppGatewayService
      */
     public function getSessionStatus(Restaurant $restaurant): array
     {
-        try {
-            $response = Http::connectTimeout(2)->timeout(min($this->timeout, 5))
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->get("{$this->baseUrl}/api/session/{$restaurant->id}/status");
+        $driver = $this->manager->forRestaurant($restaurant);
+        $data = $driver->getSessionStatus((string) $restaurant->id);
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $this->syncLocalState($restaurant, $data);
-                return [
-                    'status' => $data['status'] ?? 'disconnected',
-                    'qr_code' => $data['qr_code'] ?? null,
-                    'phone' => $data['phone'] ?? null,
-                    'connected_at' => $data['connected_at'] ?? null,
-                    'gateway_reachable' => true,
-                ];
-            }
-        } catch (\Throwable $e) {
-            Log::warning("Failed to fetch WhatsApp status for restaurant {$restaurant->id}: {$e->getMessage()}");
+        if (! empty($data['gateway_reachable'])) {
+            $this->syncLocalState($restaurant, $data);
+
+            return [
+                'status' => $data['status'] ?? 'disconnected',
+                'qr_code' => $data['qr_code'] ?? null,
+                'phone' => $data['phone'] ?? null,
+                'connected_at' => $data['connected_at'] ?? null,
+                'gateway_reachable' => true,
+            ];
         }
 
         return [
@@ -79,38 +82,31 @@ class WhatsAppGatewayService
      */
     public function getPlatformSessionStatus(): array
     {
-        try {
-            $response = Http::connectTimeout(2)->timeout(min($this->timeout, 5))
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->get("{$this->baseUrl}/api/session/platform/status");
+        $data = $this->defaultDriver()->getSessionStatus('platform');
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $status = (string) ($data['status'] ?? 'disconnected');
-                Setting::set('platform_whatsapp_status', $status);
+        if (! empty($data['gateway_reachable'])) {
+            $status = (string) ($data['status'] ?? 'disconnected');
+            Setting::set('platform_whatsapp_status', $status);
 
-                if ($status === 'connected') {
-                    if (! empty($data['phone'])) {
-                        Setting::set('platform_whatsapp_phone', (string) $data['phone']);
-                    }
-                    if (! empty($data['connected_at'])) {
-                        Setting::set('platform_whatsapp_connected_at', (string) $data['connected_at']);
-                    }
-                } elseif ($status === 'disconnected') {
-                    Setting::set('platform_whatsapp_phone', null);
-                    Setting::set('platform_whatsapp_connected_at', null);
+            if ($status === 'connected') {
+                if (! empty($data['phone'])) {
+                    Setting::set('platform_whatsapp_phone', (string) $data['phone']);
                 }
-
-                return [
-                    'status' => $status,
-                    'qr_code' => $data['qr_code'] ?? null,
-                    'phone' => $data['phone'] ?? Setting::get('platform_whatsapp_phone'),
-                    'connected_at' => $data['connected_at'] ?? Setting::get('platform_whatsapp_connected_at'),
-                    'gateway_reachable' => true,
-                ];
+                if (! empty($data['connected_at'])) {
+                    Setting::set('platform_whatsapp_connected_at', (string) $data['connected_at']);
+                }
+            } elseif ($status === 'disconnected') {
+                Setting::set('platform_whatsapp_phone', null);
+                Setting::set('platform_whatsapp_connected_at', null);
             }
-        } catch (\Throwable $e) {
-            Log::debug('Failed to fetch platform WhatsApp status: ' . $e->getMessage());
+
+            return [
+                'status' => $status,
+                'qr_code' => $data['qr_code'] ?? null,
+                'phone' => $data['phone'] ?? Setting::get('platform_whatsapp_phone'),
+                'connected_at' => $data['connected_at'] ?? Setting::get('platform_whatsapp_connected_at'),
+                'gateway_reachable' => true,
+            ];
         }
 
         return [
@@ -130,47 +126,22 @@ class WhatsAppGatewayService
      */
     public function sendPlatformHeartbeat(bool $sendSyncMessage = true): array
     {
-        try {
-            $response = Http::connectTimeout(3)->timeout($this->timeout)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/session/platform/heartbeat", [
-                    'send_sync_message' => $sendSyncMessage,
-                ]);
+        $result = $this->defaultDriver()->sendHeartbeat('platform', $sendSyncMessage);
 
-            $data = is_array($response->json()) ? $response->json() : [];
-
-            if ($response->successful() && ! empty($data['success'])) {
-                $heartbeatAt = (string) ($data['heartbeat_at'] ?? now()->toIso8601String());
-                if (! empty($data['sync_message_sent'])) {
-                    Setting::set('platform_whatsapp_last_sync_at', $heartbeatAt);
-                }
-
-                $diag = (array) Cache::get('platform_wa_diagnostics', []);
-                Cache::put('platform_wa_diagnostics', array_merge($diag, [
-                    'last_heartbeat_at' => $heartbeatAt,
-                    'last_error' => null,
-                ]), now()->addDays(7));
-
-                return [
-                    'success' => true,
-                    'status' => (string) ($data['status'] ?? 'connected'),
-                    'sync_message_sent' => (bool) ($data['sync_message_sent'] ?? false),
-                    'heartbeat_at' => $heartbeatAt,
-                ];
+        if (! empty($result['success'])) {
+            $heartbeatAt = (string) ($result['heartbeat_at'] ?? now()->toIso8601String());
+            if (! empty($result['sync_message_sent'])) {
+                Setting::set('platform_whatsapp_last_sync_at', $heartbeatAt);
             }
 
-            return [
-                'success' => false,
-                'status' => (string) ($data['status'] ?? 'disconnected'),
-                'error' => (string) ($data['message'] ?? $data['error'] ?? "HTTP {$response->status()}"),
-            ];
-        } catch (\Throwable $e) {
-            return [
-                'success' => false,
-                'status' => 'unreachable',
-                'error' => $e->getMessage(),
-            ];
+            $diag = (array) Cache::get('platform_wa_diagnostics', []);
+            Cache::put('platform_wa_diagnostics', array_merge($diag, [
+                'last_heartbeat_at' => $heartbeatAt,
+                'last_error' => null,
+            ]), now()->addDays(7));
         }
+
+        return $result;
     }
 
     /**
@@ -178,34 +149,13 @@ class WhatsAppGatewayService
      */
     public function startSession(Restaurant $restaurant): array
     {
-        try {
-            $response = Http::timeout($this->timeout)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/session/{$restaurant->id}/start");
+        $result = $this->manager->forRestaurant($restaurant)->startSession((string) $restaurant->id);
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $this->syncLocalState($restaurant, $data);
-                return [
-                    'success' => true,
-                    'status' => $data['status'] ?? 'scan_qr',
-                    'qr_code' => $data['qr_code'] ?? null,
-                    'phone' => $data['phone'] ?? null,
-                    'connected_at' => $data['connected_at'] ?? null,
-                ];
-            }
-
-            return [
-                'success' => false,
-                'message' => $response->json('message') ?? 'تعذر بدء جلسة الواتساب',
-            ];
-        } catch (\Throwable $e) {
-            Log::error("Failed to start WhatsApp session for restaurant {$restaurant->id}: {$e->getMessage()}");
-            return [
-                'success' => false,
-                'message' => 'بوابة الواتساب غير متاحة حالياً على السيرفر.',
-            ];
+        if (! empty($result['success'])) {
+            $this->syncLocalState($restaurant, $result);
         }
+
+        return $result;
     }
 
     /**
@@ -213,13 +163,7 @@ class WhatsAppGatewayService
      */
     public function logoutSession(Restaurant $restaurant): array
     {
-        try {
-            Http::timeout($this->timeout)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/session/{$restaurant->id}/logout");
-        } catch (\Throwable $e) {
-            Log::warning("Error sending logout request to gateway for restaurant {$restaurant->id}: {$e->getMessage()}");
-        }
+        $this->manager->forRestaurant($restaurant)->logoutSession((string) $restaurant->id);
 
         $restaurant->update([
             'whatsapp_status' => 'disconnected',
@@ -231,7 +175,93 @@ class WhatsAppGatewayService
     }
 
     /**
-     * Send a background text message to a customer's WhatsApp number via the restaurant's session.
+     * Compute human-like typing delay proportional to character length (~45ms/char, clamped 1200..4000ms).
+     */
+    public function calculatePresenceDurationMs(string $message): int
+    {
+        $perChar = (int) config('whatsapp.governance.presence_ms_per_char', 45);
+        $minMs = (int) config('whatsapp.governance.presence_min_ms', 1200);
+        $maxMs = (int) config('whatsapp.governance.presence_max_ms', 4000);
+
+        return max($minMs, min($maxMs, mb_strlen($message, 'UTF-8') * $perChar));
+    }
+
+    /**
+     * Validate recipient via cached DB/Cache state or gateway onWhatsApp lookup prior to queuing.
+     */
+    public function isValidWhatsAppRecipient(Restaurant $restaurant, string $phone): bool
+    {
+        $digits = PhoneNormalizer::toWhatsAppDigits($phone);
+        if ($digits === '') {
+            return false;
+        }
+
+        $cached = $this->getCachedRecipientValidity($restaurant, $digits, $phone);
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $lookup = $this->manager->forRestaurant($restaurant)->checkNumberExists((string) $restaurant->id, $digits);
+
+        if (! empty($lookup['uncertain'])) {
+            return true;
+        }
+
+        $exists = (bool) ($lookup['exists'] ?? false);
+        $this->cacheRecipientValidity($restaurant, $digits, $phone, $exists);
+
+        return $exists;
+    }
+
+    /**
+     * Queue a high-priority transactional message onto the wa-transactional Redis/database queue.
+     */
+    public function dispatchTransactional(
+        Restaurant $restaurant,
+        string $phone,
+        string $message,
+        bool $allowPlatformFallback = true,
+        bool $simulateTyping = false,
+    ): void {
+        SendTransactionalWhatsAppJob::dispatch(
+            $restaurant->id,
+            $phone,
+            $message,
+            $allowPlatformFallback,
+            $simulateTyping,
+        );
+    }
+
+    /**
+     * Validate recipient and queue a throttled marketing message onto the wa-marketing queue.
+     */
+    public function dispatchMarketing(
+        Restaurant $restaurant,
+        string $phone,
+        string $message,
+        ?int $promoCodeId = null,
+        bool $markExpiringReminded = false,
+        bool $simulateTyping = true,
+    ): bool {
+        if (! $this->isValidWhatsAppRecipient($restaurant, $phone)) {
+            Log::info("Marketing dispatch skipped: recipient {$phone} is not registered on WhatsApp for restaurant {$restaurant->id}");
+            return false;
+        }
+
+        SendMarketingWhatsAppJob::dispatch(
+            $restaurant->id,
+            $phone,
+            $message,
+            $promoCodeId,
+            $markExpiringReminded,
+            $simulateTyping,
+        );
+
+        return true;
+    }
+
+    /**
+     * Send a background text message to a customer's WhatsApp number via the restaurant's active driver.
      *
      * @return array{success: bool, message_id?: ?string, error_code?: ?string, message?: string}
      */
@@ -250,6 +280,30 @@ class WhatsAppGatewayService
             ];
         }
 
+        if ($this->governance->isCircuitOpen($restaurant)) {
+            return [
+                'success' => false,
+                'error_code' => 'circuit_open',
+                'message' => 'تم إيقاف الإرسال مؤقتاً بواسطة قاطع الحماية بعد تعثرات متكررة.',
+            ];
+        }
+
+        if (! $this->governance->canSendWithinWarmup($restaurant)) {
+            return [
+                'success' => false,
+                'error_code' => 'warmup_quota_exceeded',
+                'message' => 'تم بلوغ الحد اليومي الآمن للإرسال التدريجي لهذه الجلسة.',
+            ];
+        }
+
+        if ($this->getCachedRecipientValidity($restaurant, $normalizedPhone, $phone) === false) {
+            return [
+                'success' => false,
+                'error_code' => 'not_on_whatsapp',
+                'message' => 'رقم الهاتف المدخل غير مسجل على واتساب',
+            ];
+        }
+
         // Self-heal stale local DB state by consulting live gateway if local says disconnected
         if (! $restaurant->isWhatsappConnected()) {
             $live = $this->getSessionStatus($restaurant);
@@ -263,52 +317,48 @@ class WhatsAppGatewayService
             }
         }
 
-        try {
-            $response = Http::connectTimeout(3)->timeout($this->timeout)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/messages/send", [
-                    'restaurant_id' => $restaurant->id,
-                    'phone' => $normalizedPhone,
-                    'text' => $message,
-                    'simulate_typing' => $simulateTyping,
-                ]);
+        $resolvedMessage = SpintaxParser::parse($message);
+        $driver = $this->manager->forRestaurant($restaurant);
 
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'message_id' => $response->json('message_id'),
-                ];
-            }
-
-            $errorCode = $response->json('error_code');
-            $errMsg = $response->json('message') ?? 'تعذر إرسال الرسالة عبر الواتساب';
-
-            // Keep local DB synced if gateway reports this session is not connected
-            if ($response->status() === 400 || $errorCode === 'session_not_connected') {
-                $errorCode = 'session_not_connected';
-                if ($restaurant->whatsapp_status === 'connected') {
-                    $restaurant->update(['whatsapp_status' => 'disconnected']);
-                }
-            }
-
-            Log::warning("WhatsApp send failed for restaurant {$restaurant->id}: {$errMsg}", [
-                'http_status' => $response->status(),
-                'error_code' => $errorCode,
-            ]);
-
-            return [
-                'success' => false,
-                'error_code' => $errorCode ?: 'send_failed',
-                'message' => $errMsg,
-            ];
-        } catch (\Throwable $e) {
-            Log::error("Exception in WhatsApp send for restaurant {$restaurant->id}: {$e->getMessage()}");
-            return [
-                'success' => false,
-                'error_code' => 'gateway_unreachable',
-                'message' => 'خطأ في الاتصال ببوابة الواتساب.',
-            ];
+        $presenceSimulated = false;
+        if ($simulateTyping && ! app()->runningUnitTests()) {
+            $durationMs = $this->calculatePresenceDurationMs($resolvedMessage);
+            $presenceSimulated = $driver->sendPresence((string) $restaurant->id, $normalizedPhone, 'composing', $durationMs);
         }
+
+        $result = $driver->sendMessage((string) $restaurant->id, $normalizedPhone, $resolvedMessage, [
+            'simulate_typing' => $simulateTyping && ! $presenceSimulated,
+        ]);
+
+        if (! empty($result['success'])) {
+            $this->governance->recordSuccess($restaurant);
+            $this->cacheRecipientValidity($restaurant, $normalizedPhone, $phone, true);
+
+            return $result;
+        }
+
+        $errorCode = (string) ($result['error_code'] ?? 'send_failed');
+        $errMsg = (string) ($result['message'] ?? 'تعذر إرسال الرسالة عبر الواتساب');
+
+        if ($errorCode === 'not_on_whatsapp') {
+            $this->cacheRecipientValidity($restaurant, $normalizedPhone, $phone, false);
+        }
+
+        if ($errorCode === 'session_not_connected' && $restaurant->whatsapp_status === 'connected') {
+            $restaurant->update(['whatsapp_status' => 'disconnected']);
+        }
+
+        $this->governance->recordFailure($restaurant, $errMsg, $errorCode);
+
+        Log::warning("WhatsApp send failed for restaurant {$restaurant->id}: {$errMsg}", [
+            'error_code' => $errorCode,
+        ]);
+
+        return [
+            'success' => false,
+            'error_code' => $errorCode,
+            'message' => $errMsg,
+        ];
     }
 
     /**
@@ -327,55 +377,45 @@ class WhatsAppGatewayService
             ];
         }
 
-        try {
-            $response = Http::connectTimeout(3)->timeout($this->timeout)
-                ->withHeaders(['X-Gateway-Secret' => $this->secret])
-                ->post("{$this->baseUrl}/api/messages/send", [
-                    'session_id' => 'platform',
-                    'phone' => $normalizedPhone,
-                    'text' => $message,
-                    'simulate_typing' => $simulateTyping,
-                ]);
+        $resolvedMessage = SpintaxParser::parse($message);
+        $driver = $this->defaultDriver();
 
-            if ($response->successful()) {
-                return [
-                    'success' => true,
-                    'message_id' => $response->json('message_id'),
-                ];
-            }
-
-            $errorCode = $response->json('error_code');
-            $errMsg = $response->json('message') ?? 'تعذر إرسال رسالة منصة تدلّل عبر الواتساب';
-
-            if ($response->status() === 400 || $errorCode === 'session_not_connected') {
-                $errorCode = 'session_not_connected';
-                Setting::set('platform_whatsapp_status', 'disconnected');
-            }
-
-            Log::warning("Platform WhatsApp send failed to {$normalizedPhone}: {$errMsg}", [
-                'http_status' => $response->status(),
-                'error_code' => $errorCode,
-            ]);
-
-            return [
-                'success' => false,
-                'error_code' => $errorCode ?: 'send_failed',
-                'message' => $errMsg,
-            ];
-        } catch (\Throwable $e) {
-            Log::error("Exception in Platform WhatsApp send to {$normalizedPhone}: {$e->getMessage()}");
-            return [
-                'success' => false,
-                'error_code' => 'gateway_unreachable',
-                'message' => 'خطأ في الاتصال ببوابة الواتساب للمنصة.',
-            ];
+        $presenceSimulated = false;
+        if ($simulateTyping && ! app()->runningUnitTests()) {
+            $durationMs = $this->calculatePresenceDurationMs($resolvedMessage);
+            $presenceSimulated = $driver->sendPresence('platform', $normalizedPhone, 'composing', $durationMs);
         }
+
+        $result = $driver->sendMessage('platform', $normalizedPhone, $resolvedMessage, [
+            'simulate_typing' => $simulateTyping && ! $presenceSimulated,
+        ]);
+
+        if (! empty($result['success'])) {
+            return $result;
+        }
+
+        $errorCode = (string) ($result['error_code'] ?? 'send_failed');
+        $errMsg = (string) ($result['message'] ?? 'تعذر إرسال رسالة منصة تدلّل عبر الواتساب');
+
+        if ($errorCode === 'session_not_connected') {
+            Setting::set('platform_whatsapp_status', 'disconnected');
+        }
+
+        Log::warning("Platform WhatsApp send failed to {$normalizedPhone}: {$errMsg}", [
+            'error_code' => $errorCode,
+        ]);
+
+        return [
+            'success' => false,
+            'error_code' => $errorCode,
+            'message' => $errMsg,
+        ];
     }
 
     /**
-     * Send high-priority transactional messages (OTP, VIP ticket, waitlist) cleanly:
-     * 1) Tries the restaurant's own WhatsApp session first (syncing live state if needed, zero typing delay).
-     * 2) Automatically falls back to the Platform Owner's official WhatsApp session if the restaurant session is down/disconnected.
+     * Send high-priority transactional messages cleanly:
+     * 1) Tries the restaurant's own WhatsApp session first.
+     * 2) Automatically falls back to the Platform Owner's official WhatsApp session if needed.
      *
      * @return array{success: bool, channel: ?string, message_id?: ?string, error_code?: ?string, message?: ?string}
      */
@@ -391,7 +431,7 @@ class WhatsAppGatewayService
             ];
         }
 
-        // Tier 1: Try the restaurant's own WhatsApp session
+        // Tier 1: Try the restaurant's own active driver session
         $restaurantRes = $this->sendMessage($restaurant, $normalizedPhone, $message, false);
         if (! empty($restaurantRes['success'])) {
             return [
@@ -403,7 +443,6 @@ class WhatsAppGatewayService
             ];
         }
 
-        // Do not retry platform fallback if gateway explicitly verified the recipient has no WhatsApp account
         if (($restaurantRes['error_code'] ?? null) === 'not_on_whatsapp') {
             return [
                 'success' => false,
@@ -413,7 +452,6 @@ class WhatsAppGatewayService
             ];
         }
 
-        // Skip redundant network hit if the gateway microservice itself is unreachable
         if (($restaurantRes['error_code'] ?? null) === 'gateway_unreachable') {
             Log::warning("Transactional WhatsApp aborted: gateway unreachable for restaurant {$restaurant->id}");
             return [
@@ -465,13 +503,79 @@ class WhatsAppGatewayService
         ];
     }
 
+    private function defaultDriver(): WhatsAppGatewayInterface
+    {
+        /** @var WhatsAppGatewayInterface $driver */
+        $driver = $this->manager->driver();
+
+        return $driver;
+    }
+
+    private function getCachedRecipientValidity(Restaurant $restaurant, string $digits, string $rawPhone): ?bool
+    {
+        $cacheKey = $this->recipientCacheKey($restaurant->id, $digits);
+        if (Cache::has($cacheKey)) {
+            return (bool) Cache::get($cacheKey);
+        }
+
+        $localPhone = PhoneNormalizer::toStorageFormat($rawPhone);
+        $customer = RestaurantCustomer::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where(function ($q) use ($digits, $rawPhone, $localPhone) {
+                $q->where('phone', $digits)->orWhere('phone', $rawPhone);
+                if ($localPhone !== '') {
+                    $q->orWhere('phone', $localPhone);
+                }
+            })
+            ->whereNotNull('is_valid_whatsapp')
+            ->first(['is_valid_whatsapp', 'whatsapp_checked_at']);
+
+        if ($customer && $customer->whatsapp_checked_at && $customer->whatsapp_checked_at->gt(now()->subHours((int) config('whatsapp.governance.number_validation_cache_hours', 168)))) {
+            $valid = (bool) $customer->is_valid_whatsapp;
+            Cache::put($cacheKey, $valid, now()->addHours((int) config('whatsapp.governance.number_validation_cache_hours', 168)));
+
+            return $valid;
+        }
+
+        return null;
+    }
+
+    private function cacheRecipientValidity(Restaurant $restaurant, string $digits, string $rawPhone, bool $isValid): void
+    {
+        $ttlHours = max(1, (int) config('whatsapp.governance.number_validation_cache_hours', 168));
+        Cache::put($this->recipientCacheKey($restaurant->id, $digits), $isValid, now()->addHours($ttlHours));
+
+        $localPhone = PhoneNormalizer::toStorageFormat($rawPhone);
+        RestaurantCustomer::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where(function ($q) use ($digits, $rawPhone, $localPhone) {
+                $q->where('phone', $digits)->orWhere('phone', $rawPhone);
+                if ($localPhone !== '') {
+                    $q->orWhere('phone', $localPhone);
+                }
+            })
+            ->update([
+                'is_valid_whatsapp' => $isValid,
+                'whatsapp_checked_at' => now(),
+            ]);
+    }
+
+    private function recipientCacheKey(int $restaurantId, string $digits): string
+    {
+        return "wa_number_valid:{$restaurantId}:{$digits}";
+    }
+
     /**
      * Synchronize local restaurant record with gateway session state.
+     *
+     * @param  array<string, mixed>  $data
      */
     private function syncLocalState(Restaurant $restaurant, array $data): void
     {
         $status = $data['status'] ?? null;
-        if (! $status) return;
+        if (! $status) {
+            return;
+        }
 
         $updates = [];
         if ($status === 'connected') {

@@ -438,9 +438,9 @@ class TableBookingController extends Controller
             'otp_verified_at' => now(),
         ]);
 
-        // Send confirmation WhatsApp message (with automatic platform fallback)
+        // Queue confirmation WhatsApp message onto high-priority wa-transactional pipeline
         $msg = "✨ أهلاً بحضرتك {$reservation->guest_name} 👑\nتم تأكيد حجز طاولة VIP بنجاح في *{$restaurant->name}*!\n\n📅 التاريخ: {$reservation->reservation_date->format('Y-m-d')}\n⏰ التوقيت: {$reservation->time_slot}\n🍽️ الطاولة: {$reservation->table->name} ({$reservation->table->zone})\n👥 عدد الضيوف: {$reservation->guests_count}\n🎫 رمز الحجز: *{$reservation->getFormattedCode()}*\n\nنتطلع لاستقبال حضرتك وتقديم تجربة استثنائية تليق بكم!";
-        $this->whatsAppGateway->sendTransactionalWithFallback($restaurant, $reservation->guest_phone, $msg);
+        $this->whatsAppGateway->dispatchTransactional($restaurant, $reservation->guest_phone, $msg, true, false);
 
         \App\Services\ActivityLogger::log('vip_reservation_confirmed', "تم تأكيد حجز VIP جديد: {$reservation->getFormattedCode()} للطاولة {$reservation->table->name}");
 

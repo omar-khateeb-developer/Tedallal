@@ -16,6 +16,8 @@ class RestaurantCustomer extends Model
         'restaurant_id',
         'name',
         'phone',
+        'is_valid_whatsapp',
+        'whatsapp_checked_at',
         'visits_count',
         'notes',
         'last_visit_at',
@@ -24,6 +26,8 @@ class RestaurantCustomer extends Model
     protected function casts(): array
     {
         return [
+            'is_valid_whatsapp' => 'boolean',
+            'whatsapp_checked_at' => 'datetime',
             'visits_count' => 'integer',
             'last_visit_at' => 'datetime',
         ];
