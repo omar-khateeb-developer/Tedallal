@@ -268,17 +268,19 @@ class WhatsAppWebhookController extends Controller
                         ? "Tedallal's executive management has been notified 🔔\n\nA representative will review your message and follow up with you directly in this chat shortly. Welcome to Tedallal! ✨"
                         : "تم إشعار إدارة منصة «تدلّل» وصاحب المنصة فوراً 🔔\n\nوسيقوم الأستاذ بمتابعة محادثتك شخصياً عبر هذا الشات في أقرب وقت. أهلاً بك دائماً ✨";
 
-                    // إرسال تنبيه واتساب فوري لصاحب المنصة على رقمه الخاص
+                    // إرسال تنبيه واتساب فوري لصاحب المنصة فقط إذا كان رقمه مختلفاً عن رقم البوت المتصل
                     try {
-                        $ownerPhone = Setting::get('platform_owner_phone', (string) config('tedallal.platform_whatsapp', '963947064593'));
-                        $cleanForLink = $cleanFrom ?: (preg_replace('/[^0-9]/', '', $from) ?? '');
-                        $alertMsg = "🔔 *طلب محادثة مباشرة مع الإدارة في منصة تَدلّل!* 👤\n\n"
-                            . "📞 *رقم العميل:* {$from}\n"
-                            . "💬 *رسالة العميل:* \"{$text}\"\n\n"
-                            . "🔗 *رابط محادثته فوراً:*\n"
-                            . "https://wa.me/{$cleanForLink}";
+                        $ownerPhone = $this->normalizePlatformPhone((string) Setting::get('platform_owner_phone', (string) config('tedallal.platform_whatsapp', '963947064593')));
+                        if ($ownerPhone !== '' && $ownerPhone !== $botPhone) {
+                            $cleanForLink = $cleanFrom ?: (preg_replace('/[^0-9]/', '', $from) ?? '');
+                            $alertMsg = "🔔 *طلب محادثة مباشرة مع الإدارة في منصة تَدلّل!* 👤\n\n"
+                                . "📞 *رقم العميل:* {$from}\n"
+                                . "💬 *رسالة العميل:* \"{$text}\"\n\n"
+                                . "🔗 *رابط محادثته فوراً:*\n"
+                                . "https://wa.me/{$cleanForLink}";
 
-                        app(\App\Services\WhatsAppGatewayService::class)->sendPlatformMessage((string) $ownerPhone, $alertMsg, false);
+                            app(\App\Services\WhatsAppGatewayService::class)->sendPlatformMessage($ownerPhone, $alertMsg, false);
+                        }
                     } catch (\Throwable $alertErr) {
                         Log::warning('Failed to send owner alert for human handover: ' . $alertErr->getMessage());
                     }
