@@ -1,12 +1,12 @@
 # Tedallal Platform (تدلّل) — Project Context & Memory
 > **وثيقة الذاكرة والسياق السريع للذكاء الاصطناعي (AI Context & Architecture Index)**  
 > **الغرض:** قراءة هذا الملف في بداية أي مهمة يُغني عن فحص واستكشاف عشرات الملفات من الصفر، ويوفر استهلاك التوكنز بشكل جذري.  
-> **آخر تحديث:** 2026-11-11
+> **آخر تحديث:** 2026-12-03
 
 ---
 
 ## 1. الستاك التقني (Tech Stack)
-* **Backend:** Laravel 11.x (PHP 8.4).
+* **Backend:** Laravel 13.x (PHP 8.4).
 * **Frontend:** Inertia.js v2 + Vue 3 (Composition API / `<script setup lang="ts">`) + Tailwind CSS v4.
 * **Realtime:** Laravel Reverb + Laravel Echo WebSockets (لشاشات الكاشير، المطبخ، وحالات الطلبات).
 * **Database:** MySQL في الإنتاج، SQLite/MySQL محلياً.
