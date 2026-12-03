@@ -1,0 +1,16 @@
+vendor/
+node_modules/
+storage/
+public/storage/
+public/build/
+whatsapp-gateway/node_modules/
+whatsapp-gateway/.wwebjs_auth/
+whatsapp-gateway/.wwebjs_cache/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.pdf
+*.zip
