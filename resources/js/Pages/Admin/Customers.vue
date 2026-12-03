@@ -6,6 +6,9 @@ import { ref, onMounted, onUnmounted, computed, defineAsyncComponent } from 'vue
 import axios from 'axios';
 import { formatArabicCount } from '@/utils/arabic';
 import type { CustomerRow, PromoItem, WaConnectionStatus } from '@/types/customers';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 const AddCustomerModal = defineAsyncComponent(() => import('@/Components/Admin/Customers/AddCustomerModal.vue'));
 const EditNotesModal = defineAsyncComponent(() => import('@/Components/Admin/Customers/EditNotesModal.vue'));
@@ -144,7 +147,7 @@ async function sendDirectBackgroundReminder(customer: CustomerRow, promo: PromoI
             window.open(d.whatsapp_url, '_blank', 'noopener,noreferrer');
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إرسال التذكير.');
+        showToast('تعذر الإرسال', e.response?.data?.message || 'تعذر إرسال التذكير.', 'error');
     } finally {
         directReminderPendingId.value = null;
     }
@@ -169,7 +172,7 @@ async function forceManualWhatsAppReminder() {
             window.open(url, '_blank', 'noopener,noreferrer');
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تجهيز تذكير الواتساب.');
+        showToast('تعذر التجهيز', e.response?.data?.message || 'تعذر تجهيز تذكير الواتساب.', 'error');
     } finally {
         reminderPendingId.value = null;
     }
@@ -281,7 +284,7 @@ async function saveSettings() {
         settingsNotice.value = '✓ تم حفظ إعدادات الواتساب وبرنامج الولاء بنجاح.';
         await fetchCustomers();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر حفظ الإعدادات.');
+        showToast('تعذر الحفظ', e.response?.data?.message || 'تعذر حفظ الإعدادات.', 'error');
     } finally {
         savingSettings.value = false;
     }
@@ -292,12 +295,19 @@ function openEditCustomer(customer: CustomerRow) {
 }
 
 async function deleteCustomer(customer: CustomerRow) {
-    if (!confirm(`هل أنت متأكد من حذف ملف العميل «${customer.name}» (${customer.phone})؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف ملف العميل',
+        message: `هل أنت متأكد من حذف ملف العميل «${customer.name}» (${customer.phone})؟`,
+        confirmText: 'حذف الملف',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/admin/customers/${customer.id}`);
+        showToast('تم الحذف', `تم حذف ملف العميل «${customer.name}» بنجاح.`, 'success');
         await fetchCustomers();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر الحذف.');
+        showToast('تعذر الحذف', e.response?.data?.message || 'تعذر حذف ملف العميل.', 'error');
     }
 }
 
@@ -323,7 +333,7 @@ async function sendWhatsAppReminder(customer: CustomerRow, promo: PromoItem) {
             window.open(url, '_blank', 'noopener,noreferrer');
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تجهيز تذكير الواتساب.');
+        showToast('تعذر التجهيز', e.response?.data?.message || 'تعذر تجهيز تذكير الواتساب.', 'error');
     } finally {
         reminderPendingId.value = null;
     }

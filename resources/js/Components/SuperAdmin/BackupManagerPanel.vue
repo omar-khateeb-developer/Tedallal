@@ -2,6 +2,9 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface BackupItem {
     filename: string;
@@ -54,12 +57,19 @@ const createBackupNow = async (includeMedia = true) => {
 };
 
 const deleteBackup = async (filename: string) => {
-    if (!confirm(`هل أنت متأكد من حذف النسخة الاحتياطية (${filename}) نهائياً؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف النسخة الاحتياطية',
+        message: `هل أنت متأكد من حذف النسخة الاحتياطية (${filename}) نهائياً؟`,
+        confirmText: 'حذف نهائياً',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/super-admin/backups/${filename}`);
+        showToast('تم الحذف', 'تم حذف النسخة الاحتياطية بنجاح.', 'success');
         await fetchBackups();
     } catch (e: any) {
-        alert(e.response?.data?.message ?? 'تعذر حذف النسخة');
+        showToast('تعذر الحذف', e.response?.data?.message ?? 'تعذر حذف النسخة الاحتياطية.', 'error');
     }
 };
 

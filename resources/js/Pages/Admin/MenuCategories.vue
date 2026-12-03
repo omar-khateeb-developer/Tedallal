@@ -4,6 +4,9 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import { onMounted, ref } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface Category {
     id: number;
@@ -39,12 +42,19 @@ async function toggleActive(cat: Category) {
 }
 
 async function deleteCategory(cat: Category) {
-    if (!confirm(`حذف "${cat.name}"؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف التصنيف',
+        message: `هل أنت متأكد من حذف تصنيف "${cat.name}"؟`,
+        confirmText: 'حذف',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/admin/menu/categories/${cat.id}`);
+        showToast('تم الحذف', `تم حذف تصنيف "${cat.name}" بنجاح.`, 'success');
         await load();
     } catch {
-        alert('لا يمكن حذف تصنيف يحتوي على أصناف');
+        showToast('تعذر الحذف', 'لا يمكن حذف تصنيف يحتوي على أصناف.', 'error');
     }
 }
 

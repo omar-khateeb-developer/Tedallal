@@ -2,6 +2,9 @@
 import { ref } from 'vue';
 import axios from 'axios';
 import type { TableItem } from '@/types/floorPlan';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 const emit = defineEmits<{
     (e: 'close'): void;
@@ -45,7 +48,7 @@ async function submit() {
         form.value.iot_device_id = '';
         emit('close');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إضافة الطاولة');
+        showToast('تعذر إضافة الطاولة', e.response?.data?.message || 'تعذر إضافة الطاولة إلى المخطط.', 'error');
     }
 }
 </script>

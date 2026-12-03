@@ -3,6 +3,9 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ref, onMounted, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface Lead {
     id: number;
@@ -71,7 +74,7 @@ const confirmProvision = async () => {
 
 const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    alert('تم نسخ البيانات للحافظة بنجاح! 📋');
+    showToast('تم النسخ', 'تم نسخ البيانات للحافظة بنجاح.', 'success', 2500);
 };
 
 // Smart Prospect Pitch Card state (بطاقة الاتصال الذكية)
@@ -140,7 +143,7 @@ const updateStatus = async (lead: Lead, newStatus: string) => {
         const response = await axios.get('/api/super-admin/leads');
         stats.value = response.data.stats;
     } catch (e) {
-        alert('حدث خطأ أثناء تحديث الحالة');
+        showToast('تعذر التحديث', 'حدث خطأ أثناء تحديث الحالة.', 'error');
     }
 };
 
@@ -156,20 +159,26 @@ const saveNotes = async (lead: Lead) => {
         lead.notes = currentNotes.value;
         editingNotesId.value = null;
     } catch (e) {
-        alert('فشل حفظ الملاحظات');
+        showToast('تعذر الحفظ', 'فشل حفظ الملاحظات.', 'error');
     } finally {
         savingNotes.value = false;
     }
 };
 
 const deleteLead = async (lead: Lead) => {
-    if (!confirm(`هل أنت متأكد من حذف استشارة «${lead.name} - ${lead.restaurant_name}»؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف طلب الاستشارة',
+        message: `هل أنت متأكد من حذف استشارة «${lead.name} - ${lead.restaurant_name}»؟`,
+        confirmText: 'حذف السجل',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/super-admin/leads/${lead.id}`);
         leads.value = leads.value.filter(l => l.id !== lead.id);
         fetchLeads();
     } catch (e) {
-        alert('فشل حذف السجل');
+        showToast('تعذر الحذف', 'فشل حذف السجل.', 'error');
     }
 };
 
@@ -179,7 +188,7 @@ const toggleLeadAi = async (lead: Lead) => {
         const { data } = await axios.post(`/api/super-admin/leads/${lead.id}/toggle-ai`);
         lead.ai_paused = data.data.ai_paused;
     } catch (e) {
-        alert('تعذر تحديث حالة المساعد الذكي');
+        showToast('تعذر التحديث', 'تعذر تحديث حالة المساعد الذكي.', 'error');
     } finally {
         lead.togglingAi = false;
     }

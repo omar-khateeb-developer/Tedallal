@@ -4,6 +4,9 @@ import axios from 'axios';
 import { Head } from '@inertiajs/vue3';
 import AdminNav from '@/Components/Admin/AdminNav.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface Category { id: number; name: string }
 interface MenuItemRow { id: number; name: string; external_sku?: string | null; description: string; price: string; compare_at_price?: string | null; discount_percent?: number | null; is_available: boolean; is_active: boolean; category_id: number; image: string | null }
@@ -64,7 +67,7 @@ async function createItem() {
         toastMessage.value = 'تمت إضافة الصنف بنجاح';
         setTimeout(() => toastMessage.value = '', 3000);
     } catch (error: any) {
-        alert(error.response?.data?.message || 'تعذر إضافة الصنف، تحقق من القيم المدخلة.');
+        showToast('تعذر الإضافة', error.response?.data?.message || 'تعذر إضافة الصنف، تحقق من القيم المدخلة.', 'error');
     } finally {
         creatingItem.value = false;
     }
@@ -86,13 +89,20 @@ async function updateItem(item: MenuItemRow, field: string, value: unknown) {
         toastMessage.value = 'تم حفظ التعديل بنجاح';
         setTimeout(() => toastMessage.value = '', 3000);
     } catch (error: any) {
-        alert(error.response?.data?.message || 'حدث خطأ أثناء حفظ التعديلات');
+        showToast('تعذر الحفظ', error.response?.data?.message || 'حدث خطأ أثناء حفظ التعديلات.', 'error');
     }
 }
 
 async function deleteItem(item: MenuItemRow) {
-    if (!confirm(`حذف "${item.name}"؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف الصنف',
+        message: `هل أنت متأكد من حذف صنف "${item.name}"؟`,
+        confirmText: 'حذف',
+        danger: true,
+    });
+    if (!confirmed) return;
     await axios.delete(`/api/admin/menu/items/${item.id}`);
+    showToast('تم الحذف', `تم حذف صنف "${item.name}" بنجاح.`, 'success');
     await load();
 }
 

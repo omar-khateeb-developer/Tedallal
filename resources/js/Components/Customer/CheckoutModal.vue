@@ -3,6 +3,9 @@ import { ref, toRef, computed, watch, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useVisualViewportModal } from '@/composables/useVisualViewport';
 import { formatAmount, normalizeCurrency, subtractMoney } from '@/utils/money';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 const props = defineProps<{
     open: boolean;
@@ -75,7 +78,7 @@ async function fastActivate() {
         });
         await applyPromo();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر التفعيل الفوري');
+        showToast('تعذر التفعيل', e.response?.data?.message || 'تعذر التفعيل الفوري.', 'error');
     } finally {
         activatingFast.value = false;
     }

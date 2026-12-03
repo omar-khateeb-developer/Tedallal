@@ -5,6 +5,11 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import axios from 'axios';
 import { formatMoney } from '@/utils/money';
+import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
+import { useToast } from '@/composables/useToast';
+
+const { whatsappUrl } = usePlatformWhatsapp();
+const { showToast, askConfirm } = useToast();
 import { formatArabicCount, formatTableBadgeCode } from '@/utils/arabic';
 import { soundAlerts } from '@/utils/soundAlerts';
 import {
@@ -272,7 +277,7 @@ async function duplicateSelectedTable() {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 3000);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تكرار الطاولة');
+        showToast('تعذر التكرار', e.response?.data?.message || 'تعذر تكرار الطاولة.', 'error');
     }
 }
 
@@ -332,7 +337,7 @@ async function saveLayout() {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 4000);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'حدث خطأ أثناء حفظ المخطط');
+        showToast('تعذر الحفظ', e.response?.data?.message || 'حدث خطأ أثناء حفظ المخطط.', 'error');
     } finally {
         isSaving.value = false;
     }
@@ -362,7 +367,7 @@ async function updateSelectedTable() {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 3000);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر حفظ تعديل الطاولة');
+        showToast('تعذر التعديل', e.response?.data?.message || 'تعذر حفظ تعديل الطاولة.', 'error');
     }
 }
 
@@ -394,7 +399,13 @@ function syncTableFromServer(updated: TableItem) {
 async function closeSessionForTable(targetTable?: TableItem) {
     const table = targetTable || selectedTable.value;
     if (!table) return;
-    if (!confirm(`هل أنت متأكد من إنهاء جلسة ${table.name} وإخلائها للزبائن القادمين؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'إنهاء الجلسة وإخلاء الطاولة',
+        message: `هل أنت متأكد من إنهاء جلسة ${table.name} وإخلائها للزبائن القادمين؟`,
+        confirmText: 'إنهاء الجلسة',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         const { data } = await axios.post(`/api/admin/tables/${table.id}/close-session`);
         if (data?.data?.table) {
@@ -411,7 +422,7 @@ async function closeSessionForTable(targetTable?: TableItem) {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 3000);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إنهاء الجلسة');
+        showToast('تعذر إنهاء الجلسة', e.response?.data?.message || 'تعذر إنهاء الجلسة.', 'error');
     }
 }
 
@@ -424,12 +435,18 @@ async function toggleTableStatus(table: TableItem) {
         }
         triggerSavedToast();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تغيير حالة تفعيل الطاولة');
+        showToast('تعذر تغيير الحالة', e.response?.data?.message || 'تعذر تغيير حالة تفعيل الطاولة.', 'error');
     }
 }
 
 async function regenerateTableQr(table: TableItem) {
-    if (!confirm(`سيتم إبطال رمز QR الحالي للطاولة (${table.name}) وتوليد رمز جديد. متابعة؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'تجديد رمز QR للطاولة',
+        message: `سيتم إبطال رمز QR الحالي للطاولة (${table.name}) وتوليد رمز جديد. هل تريد المتابعة؟`,
+        confirmText: 'توليد رمز جديد',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         const { data } = await axios.post(`/api/admin/tables/${table.id}/regenerate-token`);
         if (data?.data) {
@@ -437,7 +454,7 @@ async function regenerateTableQr(table: TableItem) {
         }
         triggerSavedToast();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر توليد رمز QR جديد');
+        showToast('تعذر توليد الرمز', e.response?.data?.message || 'تعذر توليد رمز QR جديد.', 'error');
     }
 }
 
@@ -455,20 +472,26 @@ async function markReservationSeated(reservation: ReservationItem) {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 3000);
     } catch (e: any) {
-        alert('تعذر تحديث حالة الحجز');
+        showToast('تعذر التحديث', 'تعذر تحديث حالة الحجز.', 'error');
     }
 }
 
 // Delete table
 async function deleteSelectedTable() {
     if (!selectedTable.value) return;
-    if (!confirm(`هل أنت متأكد من حذف ${selectedTable.value.name} نهائياً؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف الطاولة',
+        message: `هل أنت متأكد من حذف ${selectedTable.value.name} نهائياً؟`,
+        confirmText: 'حذف نهائياً',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/admin/tables/${selectedTable.value.id}`);
         tables.value = tables.value.filter(t => t.id !== selectedTable.value?.id);
         selectedTable.value = null;
     } catch (e: any) {
-        alert(e.response?.data?.message || 'لا يمكن حذف طاولة لها طلبات أو جلسات مسجلة');
+        showToast('تعذر الحذف', e.response?.data?.message || 'لا يمكن حذف طاولة لها طلبات أو جلسات مسجلة.', 'error');
     }
 }
 
@@ -552,7 +575,7 @@ async function setTableStage(table: TableItem, newStage: string) {
         saveSuccess.value = true;
         setTimeout(() => { saveSuccess.value = false; }, 3000);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تحديث مرحلة الطاولة');
+        showToast('تعذر التحديث', e.response?.data?.message || 'تعذر تحديث مرحلة الطاولة.', 'error');
     }
 }
 
@@ -596,7 +619,7 @@ async function attendTableServiceCall(tbl: TableItem) {
         tbl.has_waiter_call = false;
         tbl.service_call = null;
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تسجيل التلبية');
+        showToast('تعذر تسجيل التلبية', e.response?.data?.message || 'تعذر تسجيل التلبية.', 'error');
     }
 }
 
@@ -800,7 +823,7 @@ onUnmounted(() => {
                         <!-- Upgrade Action -->
                         <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
                             <a
-                                href="https://wa.me/963947064593?text=أرغب%20في%20ترقية%20مطعمي%20لتفعيل%20ميزة%20مخطط%20الصالة%20التفاعلي%20وربط%20الـ%20IoT"
+                                :href="whatsappUrl('أرغب في ترقية مطعمي لتفعيل ميزة مخطط الصالة التفاعلي وربط الـ IoT')"
                                 target="_blank"
                                 class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-stone-950 font-black text-sm shadow-xl shadow-amber-500/20 active:scale-95 transition-all duration-200"
                             >

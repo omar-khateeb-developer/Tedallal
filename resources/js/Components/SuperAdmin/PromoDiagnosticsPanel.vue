@@ -2,6 +2,9 @@
 import { onMounted, ref, watch } from 'vue';
 import axios from 'axios';
 import { normalizeCurrency } from '@/utils/money';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 interface RestaurantSummary {
     id: number;
@@ -79,7 +82,7 @@ const runDiagnosis = async () => {
         });
         diagResult.value = response.data.data;
     } catch (e: any) {
-        alert(e.response?.data?.message || 'فشل تشخيص الكوبون');
+        showToast('فشل التشخيص', e.response?.data?.message || 'فشل تشخيص الكوبون.', 'error');
     } finally {
         diagLoading.value = false;
     }
@@ -93,10 +96,10 @@ const forceActivateFromDashboard = async () => {
             code: diagCode.value.trim(),
             restaurant_id: diagRestaurantId.value,
         });
-        alert(response.data.data?.message || 'تم التفعيل الفوري');
+        showToast('تم التفعيل', response.data.data?.message || 'تم التفعيل الفوري بنجاح.', 'success');
         await runDiagnosis();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'فشل التفعيل الفوري');
+        showToast('فشل التفعيل', e.response?.data?.message || 'فشل التفعيل الفوري للكوبون.', 'error');
     } finally {
         diagActionLoading.value = false;
     }

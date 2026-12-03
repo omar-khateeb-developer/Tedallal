@@ -3,6 +3,10 @@ import { Head } from '@inertiajs/vue3';
 import { formatArabicCount, stripRestaurantPrefix } from '@/utils/arabic';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import axios from 'axios';
+import NotificationToast from '@/Components/NotificationToast.vue';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 interface WaitlistEntryData {
     id: number;
@@ -66,7 +70,7 @@ async function cancelMyTurn() {
         currentStatus.value = 'cancelled';
         showCancelConfirm.value = false;
     } catch (e) {
-        alert('تعذر إلغاء الدور حالياً، يرجى إعلام الاستقبال.');
+        showToast('تعذر الإلغاء', 'تعذر إلغاء الدور حالياً، يرجى إعلام الاستقبال.', 'error');
     } finally {
         isCancelling.value = false;
     }
@@ -285,6 +289,7 @@ const preferenceLabel = computed(() => {
                 <span class="font-bold underline decoration-amber-500/50">www.tedallal.tech</span>
             </a>
         </footer>
+        <NotificationToast />
     </div>
 </template>
 

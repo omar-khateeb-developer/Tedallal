@@ -2,6 +2,9 @@
 import { ref, nextTick, watch, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 import { useVisualViewportModal } from '@/composables/useVisualViewport';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 const props = defineProps<{
     restaurantName: string;
@@ -290,7 +293,7 @@ async function addItemToCart(item: RecommendedItem) {
         });
         emit('item-added');
     } catch (e) {
-        alert('تعذر إضافة الصنف للسلة، يرجى المحاولة ثانية');
+        showToast('تعذر الإضافة', 'تعذر إضافة الصنف للسلة، يرجى المحاولة ثانية.', 'error');
     } finally {
         addingItemId.value = null;
     }

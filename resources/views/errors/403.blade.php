@@ -562,7 +562,7 @@
                     إذا كنت تعتقد أنك تستحق الوصول لهذه الصفحة، يمكنك مراسلة إدارة المنصة أو مسؤول المطعم فوراً.
                 </div>
             </div>
-            <a id="wa-link" href="https://wa.me/963947064593?text=مرحباً%20إدارة%20تدلّل،%20أحاول%20الوصول%20للصفحة%20وظهرت%20لي%20رسالة%20عدم%20وجود%20صلاحية%20(403)" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+            <a id="wa-link" href="https://wa.me/{{ preg_replace('/[^0-9]/', '', (string) config('tedallal.platform_whatsapp', '963947064593')) }}?text=مرحباً%20إدارة%20تدلّل،%20أحاول%20الوصول%20للصفحة%20وظهرت%20لي%20رسالة%20عدم%20وجود%20صلاحية%20(403)" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
                 <span id="wa-btn-text">محادثة واتساب</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -661,7 +661,7 @@
             const current = window.location.href;
             const wa = document.getElementById('wa-link');
             if (wa && current) {
-                wa.href = 'https://wa.me/963947064593?text=' + encodeURIComponent('مرحباً إدارة تدلّل، أحاول الوصول للصفحة التالية وظهرت لي رسالة عدم وجود صلاحية (403):\n' + current);
+                wa.href = 'https://wa.me/{{ preg_replace('/[^0-9]/', '', (string) config('tedallal.platform_whatsapp', '963947064593')) }}?text=' + encodeURIComponent('مرحباً إدارة تدلّل، أحاول الوصول للصفحة التالية وظهرت لي رسالة عدم وجود صلاحية (403):\n' + current);
             }
         } catch(e) {}
     </script>

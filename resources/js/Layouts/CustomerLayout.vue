@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useTheme } from '@/composables/useTheme';
 import { onMounted } from 'vue';
+import NotificationToast from '@/Components/NotificationToast.vue';
 
 defineProps<{
     title?: string;
@@ -92,5 +93,6 @@ onMounted(() => {
             </div>
         </main>
         <slot name="footer" />
+        <NotificationToast />
     </div>
 </template>

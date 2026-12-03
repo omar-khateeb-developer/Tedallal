@@ -2,6 +2,9 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { askConfirm } = useToast();
 
 const page = usePage();
 
@@ -35,11 +38,17 @@ const fetchMaintenanceStatus = async () => {
 };
 
 const toggleMaintenance = async () => {
-    const confirmMsg = maintenanceMode.value
-        ? 'هل تريد إيقاف وضع الصيانة وتشغيل الموقع؟\nDo you want to disable maintenance mode?'
-        : 'هل تريد تفعيل وضع الصيانة وإيقاف الموقع للعموم؟\nDo you want to enable maintenance mode and take the site offline?';
+    const disabling = maintenanceMode.value;
+    const confirmed = await askConfirm({
+        title: disabling ? 'إيقاف وضع الصيانة' : 'تفعيل وضع الصيانة',
+        message: disabling
+            ? 'هل تريد إيقاف وضع الصيانة وتشغيل الموقع للعموم؟'
+            : 'هل تريد تفعيل وضع الصيانة وإيقاف الموقع للعموم مؤقتاً؟',
+        confirmText: disabling ? 'تشغيل الموقع' : 'تفعيل الصيانة',
+        danger: !disabling,
+    });
 
-    if (!confirm(confirmMsg)) return;
+    if (!confirmed) return;
 
     maintenanceLoading.value = true;
     maintenanceMessage.value = '';

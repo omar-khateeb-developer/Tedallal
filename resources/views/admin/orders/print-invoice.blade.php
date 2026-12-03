@@ -6,12 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>فاتورة الطلب #{{ $order->order_number }}</title>
     <style>
-        /* إعدادات خط طابعات 80mm حرارية ومضغوطة لتقصير طول الفاتورة */
-        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap');
-
+        /* إعدادات خط طابعات 80mm حرارية ومضغوطة بدون الاعتماد على شبكة خارجية */
         * {
             box-sizing: border-box;
-            font-family: 'Tajawal', sans-serif;
+            font-family: 'Segoe UI', 'Tahoma', 'Arial', sans-serif;
         }
 
         body {
@@ -294,8 +292,8 @@
 
         <div class="footer">
             <div>شكراً لزيارتكم! نتمنى لكم يوماً سعيداً.</div>
-            <div style="direction: ltr; margin-top: 1mm; font-size: 10px; font-weight: 700; color: #555; text-align: center; letter-spacing: 0.5px;">
-                Powered by: www.tedallal.tech
+            <div style="margin-top: 1mm; font-size: 10px; font-weight: 700; color: #555; text-align: center;">
+                تدلّل للأنظمة السحابية • <bdi dir="ltr">tedallal.tech</bdi>
             </div>
         </div>
 

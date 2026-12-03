@@ -2,6 +2,9 @@
 import { ref, watch } from 'vue';
 import axios from 'axios';
 import type { CustomerRow } from '@/types/customers';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 const props = defineProps<{
     customer: CustomerRow;
@@ -33,7 +36,7 @@ async function saveCustomerNotes() {
         emit('updated');
         emit('close');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر التحديث.');
+        showToast('تعذر التحديث', e.response?.data?.message || 'تعذر تحديث بيانات العميل.', 'error');
     } finally {
         saving.value = false;
     }

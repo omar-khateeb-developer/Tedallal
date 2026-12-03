@@ -8,6 +8,9 @@ import PlatformWhatsAppAiPanel from '@/Components/SuperAdmin/PlatformWhatsAppAiP
 import PromoDiagnosticsPanel from '@/Components/SuperAdmin/PromoDiagnosticsPanel.vue';
 import SubscriptionManagerModal from '@/Components/SuperAdmin/SubscriptionManagerModal.vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { askConfirm } = useToast();
 
 const restaurants = ref<any[]>([]);
 const stats = ref({
@@ -257,7 +260,12 @@ const toggleRestaurantType = async (restaurant: any) => {
     const confirmMsg = newType === 'prepaid'
         ? `هل تريد تحويل نظام «${restaurant.name}» إلى دفع مسبق (كاشير ونوافذ تسليم)؟`
         : `هل تريد تحويل نظام «${restaurant.name}» إلى دفع لاحق (طاولات وضيافة)؟`;
-    if (!confirm(confirmMsg)) return;
+    const confirmed = await askConfirm({
+        title: 'تغيير نمط تشغيل المطعم',
+        message: confirmMsg,
+        confirmText: 'تأكيد التحويل',
+    });
+    if (!confirmed) return;
     try {
         await axios.patch(`/api/super-admin/restaurants/${restaurant.id}`, {
             type: newType,

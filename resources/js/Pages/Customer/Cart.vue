@@ -2,6 +2,7 @@
 import CustomerLayout from '@/Layouts/CustomerLayout.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { formatMoney, subtractMoney } from '@/utils/money';
+import { useToast } from '@/composables/useToast';
 import { onMounted, ref } from 'vue';
 import axios from 'axios';
 
@@ -29,6 +30,8 @@ const discountAmount = ref('0.00');
 const validatingPromo = ref(false);
 const promoError = ref('');
 const submitError = ref('');
+const updatingItemId = ref<number | null>(null);
+const { showToast } = useToast();
 
 function formatPrice(price: string | number) {
     return formatMoney(price, props.restaurant.currency);
@@ -43,6 +46,8 @@ async function loadCart() {
         if (appliedPromoCode.value) {
             await validatePromoCode(); // Re-validate if subtotal changes
         }
+    } catch (e: any) {
+        submitError.value = e.response?.data?.message || 'تعذر تحميل محتويات السلة. يرجى المحاولة مجدداً.';
     } finally {
         loading.value = false;
     }
@@ -70,8 +75,16 @@ async function validatePromoCode() {
 }
 
 async function updateQty(item: CartItem, quantity: number) {
-    await axios.patch(`/api/public/cart/items/${item.id}`, { quantity });
-    await loadCart();
+    if (updatingItemId.value === item.id) return;
+    updatingItemId.value = item.id;
+    try {
+        await axios.patch(`/api/public/cart/items/${item.id}`, { quantity });
+        await loadCart();
+    } catch (e: any) {
+        showToast('تنبيه السلة', e.response?.data?.message || 'تعذر تحديث الكمية، يرجى المحاولة مرة أخرى.', 'error');
+    } finally {
+        updatingItemId.value = null;
+    }
 }
 
 async function submitOrder() {
@@ -133,7 +146,8 @@ onMounted(loadCart);
                     <div class="flex items-center gap-1.5 bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700 rounded-full p-0.5 shadow-2xs">
                         <button
                             type="button"
-                            class="h-8 w-8 rounded-full bg-white dark:bg-slate-700 text-stone-800 dark:text-slate-100 font-bold flex items-center justify-center hover:bg-stone-200 dark:hover:bg-slate-600 active:scale-90 transition-all text-sm"
+                            class="h-8 w-8 rounded-full bg-white dark:bg-slate-700 text-stone-800 dark:text-slate-100 font-bold flex items-center justify-center hover:bg-stone-200 dark:hover:bg-slate-600 active:scale-90 transition-all text-sm disabled:opacity-50"
+                            :disabled="updatingItemId === item.id"
                             @click="updateQty(item, item.quantity - 1)"
                         >
                             −
@@ -141,7 +155,8 @@ onMounted(loadCart);
                         <span class="w-6 text-center font-black text-sm text-stone-900 dark:text-white">{{ item.quantity }}</span>
                         <button
                             type="button"
-                            class="h-8 w-8 rounded-full bg-amber-600 dark:bg-amber-500 text-white font-bold flex items-center justify-center hover:bg-amber-700 dark:hover:bg-amber-400 active:scale-90 transition-all text-sm"
+                            class="h-8 w-8 rounded-full bg-amber-600 dark:bg-amber-500 text-white font-bold flex items-center justify-center hover:bg-amber-700 dark:hover:bg-amber-400 active:scale-90 transition-all text-sm disabled:opacity-50"
+                            :disabled="updatingItemId === item.id"
                             @click="updateQty(item, item.quantity + 1)"
                         >
                             +

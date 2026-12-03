@@ -703,7 +703,7 @@
                 </h4>
                 <p id="txt-concierge-sub">هل تبحث عن صالة معينة أو تواجه مشكلة؟ تواصل فوراً مع إدارة المنصة.</p>
             </div>
-            <a id="whatsapp-link" href="https://wa.me/963947064593?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%AA%D8%AF%D9%84%D9%91%D9%84%D8%8C%20%D9%88%D8%B5%D9%84%D8%AA%20%D8%A5%D9%84%D9%89%20%D8%B5%D9%81%D8%AD%D8%A9%20404%20%D9%88%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9." target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+            <a id="whatsapp-link" href="https://wa.me/{{ preg_replace('/[^0-9]/', '', (string) config('tedallal.platform_whatsapp', '963947064593')) }}?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9%20%D8%AA%D8%AF%D9%84%D9%91%D9%84%D8%8C%20%D9%88%D8%B5%D9%84%D8%AA%20%D8%A5%D9%84%D9%89%20%D8%B5%D9%81%D8%AD%D8%A9%20404%20%D9%88%D8%A3%D8%AD%D8%AA%D8%A7%D8%AC%20%D9%85%D8%B3%D8%A7%D8%B9%D8%AF%D8%A9." target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
                 <span id="txt-whatsapp-btn">محادثة واتساب</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M5 12h14M12 5l7 7-7 7"/>
@@ -799,7 +799,7 @@
             const currentUrl = encodeURIComponent(window.location.href);
             const waLink = document.getElementById('whatsapp-link');
             if (waLink) {
-                waLink.href = `https://wa.me/963947064593?text=${encodeURIComponent('مرحباً إدارة تدلّل، كنت أتصفح الرابط التالي وظهرت لي صفحة 404:\n' + window.location.href)}`;
+                waLink.href = `https://wa.me/{{ preg_replace('/[^0-9]/', '', (string) config('tedallal.platform_whatsapp', '963947064593')) }}?text=${encodeURIComponent('مرحباً إدارة تدلّل، كنت أتصفح الرابط التالي وظهرت لي صفحة 404:\n' + window.location.href)}`;
             }
         } catch (e) {}
     </script>

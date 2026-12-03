@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue';
 import axios from 'axios';
 import { getFloorZoneLabel, TABLE_STAGE_LABELS, type TableItem, type WaitlistItem } from '@/types/floorPlan';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 const props = defineProps<{
     waitlist: WaitlistItem[];
@@ -70,7 +73,7 @@ async function addWaitlistEntry() {
         };
         emit('saved-toast');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إضافة الزبون للانتظار');
+        showToast('تعذر الإضافة للانتظار', e.response?.data?.message || 'تعذر إضافة الزبون لقائمة الانتظار.', 'error');
     } finally {
         isSubmittingWaitlist.value = false;
     }
@@ -83,7 +86,7 @@ async function notifyWaitlistGuest(entry: WaitlistItem) {
         entry.notified_at = new Date().toISOString();
         emit('saved-toast');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إرسال إشعار الواتساب للزبون');
+        showToast('تعذر إرسال الإشعار', e.response?.data?.message || 'تعذر إرسال إشعار الواتساب للزبون.', 'error');
     }
 }
 
@@ -107,18 +110,24 @@ async function confirmSeating() {
         await refreshWaitlist();
         emit('saved-toast');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إجلاس الزبون على الطاولة');
+        showToast('تعذر إجلاس الزبون', e.response?.data?.message || 'تعذر إجلاس الزبون على الطاولة.', 'error');
     }
 }
 
 async function cancelWaitlistEntry(entry: WaitlistItem) {
-    if (!confirm(`هل أنت متأكد من إلغاء دور ${entry.guest_name}؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'إلغاء دور الانتظار',
+        message: `هل أنت متأكد من إلغاء دور ${entry.guest_name}؟`,
+        confirmText: 'إلغاء الدور',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.patch(`/api/admin/waitlist/${entry.id}/status`, { status: 'cancelled' });
         entry.status = 'cancelled';
         await refreshWaitlist();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إلغاء الدور');
+        showToast('تعذر الإلغاء', e.response?.data?.message || 'تعذر إلغاء الدور.', 'error');
     }
 }
 

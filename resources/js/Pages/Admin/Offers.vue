@@ -7,6 +7,11 @@ import axios from 'axios';
 import TextInput from '@/Components/TextInput.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import { normalizeCurrency } from '@/utils/money';
+import { useToast } from '@/composables/useToast';
+import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
+
+const { showToast, askConfirm } = useToast();
+const { whatsappUrl } = usePlatformWhatsapp();
 
 const isLocked = ref(false);
 const loading = ref(true);
@@ -100,9 +105,10 @@ const createOffer = async () => {
         await axios.post('/api/admin/promo-codes', payload);
         form.reset();
         form.max_discount_amount = getDefaultMaxDiscount();
+        showToast('تمت الإضافة', 'تم إنشاء جائزة عجلة الحظ بنجاح.', 'success');
         await loadOffers();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'خطأ أثناء إضافة العرض');
+        showToast('تعذر الإضافة', e.response?.data?.message || 'خطأ أثناء إضافة العرض', 'error');
     }
 };
 
@@ -116,19 +122,27 @@ const toggleActive = async (offer: any) => {
             expires_at: offer.expires_at,
             is_active: !offer.is_active,
         });
+        showToast('تم التحديث', offer.is_active ? 'تم تعطيل الكوبون.' : 'تم تفعيل الكوبون بنجاح.', 'success');
         await loadOffers();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'خطأ أثناء تحديث الحالة');
+        showToast('تعذر التحديث', e.response?.data?.message || 'خطأ أثناء تحديث الحالة', 'error');
     }
 };
 
 const deleteOffer = async (id: number) => {
-    if (!confirm('هل أنت متأكد من حذف هذا الكوبون؟')) return;
+    const confirmed = await askConfirm({
+        title: 'حذف الكوبون',
+        message: 'هل أنت متأكد من حذف هذا الكوبون نهائياً؟',
+        confirmText: 'حذف الكوبون',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/admin/promo-codes/${id}`);
+        showToast('تم الحذف', 'تم حذف الكوبون بنجاح.', 'success');
         await loadOffers();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'خطأ أثناء الحذف');
+        showToast('تعذر الحذف', e.response?.data?.message || 'خطأ أثناء الحذف', 'error');
     }
 };
 </script>
@@ -151,16 +165,17 @@ const deleteOffer = async (id: number) => {
                 <div class="bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-10"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>
                 </div>
-                <h3 class="text-2xl font-bold text-gray-800 dark:text-white mb-2">ميزة الكوبونات والعروض متاحة في باقة Pro فما فوق</h3>
+                <h3 class="text-2xl font-bold text-gray-800 dark:text-white mb-2">ميزة الكوبونات والعروض متاحة في باقة <bdi dir="ltr">Pro</bdi> فما فوق</h3>
                 <p class="text-stone-500 dark:text-stone-400 mb-6 leading-relaxed">
                     نظام العروض والكوبونات يتيح لك إنشاء أكواد خصم ذكية وتنشيط المبيعات وبناء ولاء الزبائن. للترقية والاستفادة من الميزة يرجى التواصل مع إدارة تدلّل.
                 </p>
                 <a
-                    href="https://wa.me/963947064593?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%20%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0%20%D8%B9%D9%85%D8%B1%D8%8C%20%D8%A3%D8%B1%D8%BA%D8%A8%20%D8%A8%D8%AA%D8%B1%D9%82%D9%8A%D8%A9%20%D8%A8%D8%A7%D9%82%D8%A9%20%D9%85%D8%B7%D8%B9%D9%85%D9%8A%20%D9%84%D8%AA%D9%81%D8%B9%D9%8A%D9%84%20%D9%85%D9%8A%D8%B2%D8%A9%20%D8%A7%D9%84%D9%83%D9%88%D8%A8%D9%88%D9%86%D8%A7%D8%AA"
+                    :href="whatsappUrl('مرحباً فريق تدلّل، أرغب بترقية باقة مطعمي لتفعيل ميزة الكوبونات والعروض')"
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="inline-flex items-center gap-2 bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/20"
                 >
-                    <span>💬 تواصل مع الإدارة للترقية الفورية</span>
+                    <span>تواصل مع الإدارة للترقية الفورية</span>
                 </a>
             </div>
 
@@ -262,7 +277,7 @@ const deleteOffer = async (id: number) => {
                     <div class="bg-white dark:bg-[#0a0f1d] rounded-2xl shadow-xs border border-stone-100 dark:border-slate-800 p-6">
                         <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-1">إنشاء جائزة عجلة حظ جديدة</h3>
                         <p class="text-xs text-stone-500 dark:text-slate-400 mb-4">
-                            🎡 ما سيظهر على العجلة للزبون هو <span class="font-bold text-amber-600 dark:text-amber-400">القيمة الحقيقية فقط</span> (نسبة أو مبلغ)، وليس كود الكوبون.
+                            يظهر للزبون على عجلة الحظ قيمة الخصم الحقيقية فقط (نسبة أو مبلغ) دون كشف كود النظام الداخلي.
                         </p>
                         <form @submit.prevent="createOffer" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
                             <div>
@@ -279,9 +294,9 @@ const deleteOffer = async (id: number) => {
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                     الحد الأدنى للفاتورة
-                                    <span class="text-[10px] text-stone-400 font-normal mr-1">(أمان ثابت: ≥2x)</span>
+                                    <span class="text-[10px] text-stone-400 font-normal mr-1">(حماية: ضعف الخصم على الأقل)</span>
                                 </label>
-                                <TextInput v-model="form.min_order_value" type="number" step="0.01" class="w-full" placeholder="تلقائي 3x للثابت" />
+                                <TextInput v-model="form.min_order_value" type="number" step="0.01" class="w-full" placeholder="تلقائياً 3 أضعاف الخصم الثابت" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

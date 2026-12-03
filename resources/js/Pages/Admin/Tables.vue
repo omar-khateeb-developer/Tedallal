@@ -5,6 +5,9 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
 import { getFloorZoneLabel, TABLE_STAGE_LABELS } from '@/types/floorPlan';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface TableRow {
     id: number;
@@ -81,7 +84,7 @@ async function saveEdit(table: TableRow) {
         editingId.value = null;
         await reload();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر الحفظ');
+        showToast('تعذر الحفظ', e.response?.data?.message || 'تعذر حفظ التعديلات.', 'error');
         console.error(e);
     }
 }
@@ -92,25 +95,37 @@ async function toggleStatus(table: TableRow) {
         await axios.patch(`/api/admin/tables/${table.id}`, { status });
         await reload();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر تغيير الحالة');
+        showToast('تعذر تغيير الحالة', e.response?.data?.message || 'تعذر تغيير حالة الطاولة.', 'error');
         console.error(e);
     }
 }
 
 async function deleteTable(table: TableRow) {
-    if (!confirm(`حذف ${table.name}؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف الطاولة',
+        message: `هل أنت متأكد من حذف ${table.name}؟`,
+        confirmText: 'حذف',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/admin/tables/${table.id}`);
         await reload();
         message.value = 'تم حذف الطاولة';
     } catch (e: any) {
-        alert(e.response?.data?.message || 'لا يمكن حذف طاولة لها طلبات');
+        showToast('تعذر الحذف', e.response?.data?.message || 'لا يمكن حذف طاولة لها طلبات.', 'error');
         console.error(e);
     }
 }
 
 async function regenerateToken(table: TableRow) {
-    if (!confirm(`سيتم إبطال رمز QR الحالي للطاولة (${table.name}) وتوليد رمز جديد. متابعة؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'تجديد رمز QR للطاولة',
+        message: `سيتم إبطال رمز QR الحالي للطاولة (${table.name}) وتوليد رمز جديد. هل تريد المتابعة؟`,
+        confirmText: 'توليد رمز جديد',
+        danger: true,
+    });
+    if (!confirmed) return;
     loading.value = true;
     message.value = '';
     try {
@@ -118,7 +133,7 @@ async function regenerateToken(table: TableRow) {
         await reload();
         message.value = `تم توليد رمز QR جديد للطاولة: ${table.name}`;
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر توليد QR جديد');
+        showToast('تعذر توليد الرمز', e.response?.data?.message || 'تعذر توليد رمز QR جديد.', 'error');
         console.error(e);
     } finally {
         loading.value = false;

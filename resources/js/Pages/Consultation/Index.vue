@@ -3,6 +3,9 @@ import { ref, computed, onMounted } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import { useTheme } from '@/composables/useTheme';
+import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
+
+const { whatsappUrl } = usePlatformWhatsapp();
 
 interface Props {
     detectedCountry?: string | null;
@@ -278,10 +281,9 @@ const progressPercentage = computed(() => {
 });
 
 const directWhatsappUrl = computed(() => {
-    const text = encodeURIComponent(
-        `مرحباً أستاذ عمر، قمت بتعبئة استمارة متطلبات مطعم (${form.value.restaurant_name}) عبر موقع تدلّل، وأود مناقشة الخطة التشغيلية وتفعيل النسخة التجريبية.`
+    return whatsappUrl(
+        `مرحباً فريق تدلّل، قمت بتعبئة استمارة متطلبات مطعم (${form.value.restaurant_name}) عبر موقع تدلّل، وأود مناقشة الخطة التشغيلية وتفعيل النسخة التجريبية.`
     );
-    return `https://wa.me/963947064593?text=${text}`;
 });
 </script>
 

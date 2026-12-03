@@ -2,6 +2,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import { ref, onMounted, computed } from 'vue';
+import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
+
+const { whatsappUrl } = usePlatformWhatsapp();
 
 const props = defineProps<{
     message?: string;
@@ -294,7 +297,7 @@ onMounted(() => {
                     </p>
                 </div>
                 <a
-                    :href="`https://wa.me/963947064593?text=${encodeURIComponent('مرحباً إدارة تدلّل، أحاول الوصول للصفحة التالية وظهرت لي رسالة عدم وجود صلاحية (رمز 403):\n' + currentUrl)}`"
+                    :href="whatsappUrl('مرحباً إدارة تدلّل، أحاول الوصول للصفحة التالية وظهرت لي رسالة عدم وجود صلاحية (رمز 403):\n' + currentUrl)"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-500 text-emerald-950 font-extrabold text-xs whitespace-nowrap hover:bg-emerald-400 transition-transform hover:scale-105 shadow-md shadow-emerald-500/30 cursor-pointer"

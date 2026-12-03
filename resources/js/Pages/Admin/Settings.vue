@@ -4,6 +4,9 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router, Link } from '@inertiajs/vue3';
 import { onMounted, onUnmounted, ref } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 const restaurant = ref<{
     name: string;
@@ -164,14 +167,20 @@ async function connectWhatsapp() {
         waConnectedAt.value = data.connected_at;
         startWaPolling();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر بدء جلسة الواتساب');
+        showToast('تعذر بدء الجلسة', e.response?.data?.message || 'تعذر بدء جلسة الواتساب.', 'error');
     } finally {
         waLoading.value = false;
     }
 }
 
 async function disconnectWhatsapp() {
-    if (!confirm('هل أنت متأكد من فصل رقم واتساب المطعم؟ لن يتم إرسال الرسائل والتذكيرات تلقائياً حتى تعيد ربطه.')) return;
+    const confirmed = await askConfirm({
+        title: 'فصل رقم واتساب المطعم',
+        message: 'هل أنت متأكد من فصل رقم واتساب المطعم؟ لن يتم إرسال الرسائل والتذكيرات تلقائياً حتى تعيد ربطه.',
+        confirmText: 'فصل الرقم',
+        danger: true,
+    });
+    if (!confirmed) return;
     waLoading.value = true;
     try {
         await axios.post('/api/admin/whatsapp/disconnect');
@@ -181,7 +190,7 @@ async function disconnectWhatsapp() {
         waConnectedAt.value = null;
         stopWaPolling();
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر فصل الجلسة');
+        showToast('تعذر فصل الجلسة', e.response?.data?.message || 'تعذر فصل جلسة الواتساب.', 'error');
     } finally {
         waLoading.value = false;
     }
@@ -199,7 +208,7 @@ async function saveWhatsappSettings() {
         waSettingsNotice.value = 'تم حفظ إعدادات الأتمتة بنجاح ✓';
         setTimeout(() => { waSettingsNotice.value = null; }, 3500);
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر حفظ إعدادات الواتساب');
+        showToast('تعذر الحفظ', e.response?.data?.message || 'تعذر حفظ إعدادات الواتساب.', 'error');
     } finally {
         waSavingSettings.value = false;
     }

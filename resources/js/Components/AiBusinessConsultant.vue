@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
+
+const { whatsappUrl } = usePlatformWhatsapp();
 
 interface Props {
     isDark?: boolean;
@@ -204,7 +207,7 @@ async function sendMessage(textToSend?: string) {
                 {
                     label: 'تحدث مع فريق المبيعات عبر واتساب ✆',
                     action: 'open_whatsapp',
-                    url: 'https://wa.me/963947064593',
+                    url: whatsappUrl(),
                 },
                 {
                     label: props.locale === 'ar' ? 'استكشف الملف التَعريفي لمُلَّاك المطاعِم ↗' : 'Explore Pitch Deck ↗',

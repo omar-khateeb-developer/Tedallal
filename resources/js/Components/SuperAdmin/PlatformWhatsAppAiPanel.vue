@@ -2,6 +2,9 @@
 import { Link } from '@inertiajs/vue3';
 import { onMounted, onUnmounted, ref } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 const platformWaStatus = ref<'disconnected' | 'connecting' | 'scan_qr' | 'connected'>('disconnected');
 const platformWaQr = ref<string | null>(null);
@@ -85,14 +88,20 @@ const connectPlatformWa = async () => {
             fetchPlatformWaStatus();
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر بدء جلسة واتساب إدارة المنصة');
+        showToast('تعذر بدء الجلسة', e.response?.data?.message || 'تعذر بدء جلسة واتساب إدارة المنصة.', 'error');
     } finally {
         platformWaLoading.value = false;
     }
 };
 
 const disconnectPlatformWa = async () => {
-    if (!confirm('هل أنت متأكد من فصل رقم واتساب إدارة المنصة؟ لن يعمل المساعد الذكي حتى تعيد ربط الرقم.')) return;
+    const confirmed = await askConfirm({
+        title: 'فصل رقم واتساب إدارة المنصة',
+        message: 'هل أنت متأكد من فصل رقم واتساب إدارة المنصة؟ لن يعمل المساعد الذكي حتى تعيد ربط الرقم.',
+        confirmText: 'فصل الرقم',
+        danger: true,
+    });
+    if (!confirmed) return;
     platformWaLoading.value = true;
     try {
         await axios.post('/api/super-admin/platform-whatsapp/disconnect');
@@ -104,7 +113,7 @@ const disconnectPlatformWa = async () => {
             platformWaPollTimer = null;
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر فصل الجلسة');
+        showToast('تعذر فصل الجلسة', e.response?.data?.message || 'تعذر فصل جلسة الواتساب.', 'error');
     } finally {
         platformWaLoading.value = false;
     }
@@ -118,7 +127,7 @@ const togglePlatformAi = async () => {
         });
         platformWaAiEnabled.value = nextVal;
     } catch (e) {
-        alert('تعذر تحديث إعدادات المساعد الذكي');
+        showToast('تعذر التحديث', 'تعذر تحديث إعدادات المساعد الذكي.', 'error');
     }
 };
 
@@ -135,7 +144,7 @@ const saveAiInstructions = async () => {
             }, 3500);
         }
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر حفظ توجيهات المساعد الذكي');
+        showToast('تعذر الحفظ', e.response?.data?.message || 'تعذر حفظ توجيهات المساعد الذكي.', 'error');
     } finally {
         savingAiInstructions.value = false;
     }
@@ -156,10 +165,10 @@ const sendPlatformTestMsg = async () => {
         const { data } = await axios.post('/api/super-admin/platform-whatsapp/send-test', {
             phone: platformTestPhone.value.trim(),
         });
-        alert(data.data?.message || 'تم إرسال الرسالة بنجاح!');
+        showToast('تم الإرسال', data.data?.message || 'تم إرسال الرسالة التجريبية بنجاح.', 'success');
         platformTestPhone.value = '';
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إرسال الرسالة التجريبية');
+        showToast('تعذر الإرسال', e.response?.data?.message || 'تعذر إرسال الرسالة التجريبية.', 'error');
     } finally {
         platformTestLoading.value = false;
     }
@@ -170,9 +179,9 @@ const resumeAllPaused = async () => {
     try {
         const { data } = await axios.post('/api/super-admin/platform-whatsapp/resume-all');
         await fetchPlatformWaStatus();
-        alert(data.data?.message || 'تمت إعادة تفعيل المجيب الذكي لجميع المحادثات.');
+        showToast('تم التفعيل', data.data?.message || 'تمت إعادة تفعيل المجيب الذكي لجميع المحادثات.', 'success');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إعادة تفعيل المحادثات.');
+        showToast('تعذر التفعيل', e.response?.data?.message || 'تعذر إعادة تفعيل المحادثات.', 'error');
     } finally {
         resumingAllPaused.value = false;
     }
@@ -186,7 +195,7 @@ const toggleHeartbeat = async () => {
         });
         heartbeatEnabled.value = nextVal;
     } catch (e) {
-        alert('تعذر تحديث إعداد نبضات التزامن التلقائية');
+        showToast('تعذر التحديث', 'تعذر تحديث إعداد نبضات التزامن التلقائية.', 'error');
     }
 };
 
@@ -195,9 +204,9 @@ const sendSyncHeartbeatNow = async () => {
     try {
         const { data } = await axios.post('/api/super-admin/platform-whatsapp/heartbeat');
         await fetchPlatformWaStatus();
-        alert(data.data?.message || 'تم إرسال نبضة التزامن بنجاح.');
+        showToast('نبضة التزامن', data.data?.message || 'تم إرسال نبضة التزامن بنجاح.', 'success');
     } catch (e: any) {
-        alert(e.response?.data?.message || 'تعذر إرسال نبضة التزامن');
+        showToast('تعذر الإرسال', e.response?.data?.message || 'تعذر إرسال نبضة التزامن.', 'error');
     } finally {
         triggeringHeartbeat.value = false;
     }

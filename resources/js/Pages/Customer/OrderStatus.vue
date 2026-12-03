@@ -5,6 +5,9 @@ import { onMounted, onUnmounted, ref, computed } from 'vue';
 import axios from 'axios';
 import { formatMoney } from '@/utils/money';
 import { soundAlerts } from '@/utils/soundAlerts';
+import { useToast } from '@/composables/useToast';
+
+const { showToast } = useToast();
 
 const props = defineProps<{
     restaurant: {
@@ -46,7 +49,7 @@ const isRequestingBill = ref(false);
 
 async function requestBill() {
     if (!props.publicToken) {
-        alert('تعذر إرسال طلب الحساب حالياً، يرجى إعلام الكاشير مباشرة.');
+        showToast('تعذر إرسال الطلب', 'تعذر إرسال طلب الحساب حالياً، يرجى إعلام الكاشير مباشرة.', 'error');
         return;
     }
     isRequestingBill.value = true;
@@ -55,7 +58,7 @@ async function requestBill() {
         isBillRequested.value = true;
     } catch (e: any) {
         const msg = e?.response?.data?.message || 'تعذر إرسال طلب الحساب حالياً، يرجى إعلام الكاشير مباشرة.';
-        alert(msg);
+        showToast('تعذر إرسال الطلب', msg, 'error');
     } finally {
         isRequestingBill.value = false;
     }

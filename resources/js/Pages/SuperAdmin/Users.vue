@@ -3,6 +3,9 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { onMounted, ref, computed } from 'vue';
 import axios from 'axios';
+import { useToast } from '@/composables/useToast';
+
+const { showToast, askConfirm } = useToast();
 
 interface RestaurantRow {
     id: number;
@@ -87,12 +90,19 @@ async function toggleStatus(user: UserRow) {
 }
 
 async function deleteUser(user: UserRow) {
-    if (!confirm(`حذف ${user.name}؟`)) return;
+    const confirmed = await askConfirm({
+        title: 'حذف المستخدم',
+        message: `هل أنت متأكد من حذف ${user.name}؟`,
+        confirmText: 'حذف',
+        danger: true,
+    });
+    if (!confirmed) return;
     try {
         await axios.delete(`/api/super-admin/users/${user.id}`);
+        showToast('تم الحذف', `تم حذف ${user.name} بنجاح.`, 'success');
         await load();
     } catch {
-        alert('لا يمكن حذف هذا المستخدم');
+        showToast('تعذر الحذف', 'لا يمكن حذف هذا المستخدم.', 'error');
     }
 }
 
@@ -104,7 +114,7 @@ async function showLogs(user: UserRow) {
         const { data } = await axios.get(`/api/super-admin/users/${user.id}/logs`);
         userLogs.value = data.data ?? [];
     } catch {
-        alert('تعذر جلب السجلات');
+        showToast('تعذر جلب السجلات', 'حدث خطأ أثناء تحميل سجل العمليات.', 'error');
     }
 }
 
