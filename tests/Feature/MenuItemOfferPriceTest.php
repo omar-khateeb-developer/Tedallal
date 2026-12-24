@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\TableSessionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MenuItemOfferPriceTest extends TestCase
@@ -21,6 +23,54 @@ class MenuItemOfferPriceTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+    }
+
+    public function test_uploaded_menu_images_are_resized_and_stored_as_webp(): void
+    {
+        Storage::fake('public');
+        $admin = User::role(UserRole::Admin->value)->firstOrFail();
+        $category = MenuCategory::where('restaurant_id', $admin->restaurant_id)->firstOrFail();
+
+        $response = $this->actingAs($admin)->post('/api/admin/menu/items', [
+            'category_id' => $category->id,
+            'name' => 'Menu image optimization sample',
+            'price' => 1000,
+            'image' => UploadedFile::fake()->image('large-dish.jpg', 2400, 1600),
+        ]);
+
+        $response->assertCreated();
+        $imagePath = MenuItem::where('name', 'Menu image optimization sample')->firstOrFail()->getRawOriginal('image');
+        $this->assertStringEndsWith('.webp', $imagePath);
+        $storagePath = str_replace('/storage/', '', $imagePath);
+        Storage::disk('public')->assertExists($storagePath);
+
+        $imageInfo = getimagesizefromstring(Storage::disk('public')->get($storagePath));
+        $this->assertIsArray($imageInfo);
+        $this->assertSame('image/webp', $imageInfo['mime']);
+        $this->assertLessThanOrEqual(1200, max($imageInfo[0], $imageInfo[1]));
+    }
+
+    public function test_existing_menu_items_prefer_prebuilt_webp_images(): void
+    {
+        $item = new MenuItem([
+            'image' => 'images/restaurants/dar-alyasmin/armenian_kebab.jpg',
+        ]);
+
+        $this->assertSame(
+            '/images/restaurants/dar-alyasmin/armenian_kebab.webp',
+            $item->image,
+        );
+    }
+
+    public function test_existing_restaurant_brand_images_prefer_prebuilt_webp_images(): void
+    {
+        $restaurant = new Restaurant([
+            'logo' => '/images/restaurants/dar-alyasmin/logo.jpg',
+            'navbar_image' => '/images/restaurants/dar-alyasmin/navbar.jpg',
+        ]);
+
+        $this->assertSame('/images/restaurants/dar-alyasmin/logo.webp', $restaurant->logo);
+        $this->assertSame('/images/restaurants/dar-alyasmin/navbar.webp', $restaurant->navbar_image);
     }
 
     public function test_admin_can_create_and_update_strikethrough_compare_at_price_and_reject_invalid_values(): void

@@ -81,12 +81,20 @@ function openMenu() {
 }
 
 onMounted(() => {
-    pollTimer = setInterval(checkStatus, 8000);
+    pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') checkStatus();
+    }, 15000);
+    document.addEventListener('visibilitychange', onWaitlistVisibilityChange);
 });
 
 onUnmounted(() => {
     if (pollTimer) clearInterval(pollTimer);
+    document.removeEventListener('visibilitychange', onWaitlistVisibilityChange);
 });
+
+function onWaitlistVisibilityChange() {
+    if (document.visibilityState === 'visible') checkStatus();
+}
 
 const preferenceLabel = computed(() => {
     switch (props.entry.seating_preference) {

@@ -743,9 +743,10 @@ onUnmounted(() => {
                 <div :class="isDark ? 'border-[rgba(226,196,133,0.18)] bg-[#0C0C0E] shadow-[0_20px_60px_rgba(0,0,0,0.85)]' : 'border-stone-200/90 bg-[#FBF9F5] shadow-[0_15px_45px_rgba(28,25,23,0.06)]'" class="relative rounded-2xl sm:rounded-[2.5rem] overflow-hidden border min-h-[500px] lg:min-h-[640px] flex flex-col lg:flex-row items-center transition-colors">
                     <!-- High-Resolution Executive Chef Plating Image (Desktop) -->
                     <img
-                        src="/images/tedallal-chef-hero.jpg"
+                        src="/images/tedallal-chef-hero.webp"
                         alt="Executive Chef Plating Exquisite Cuisine"
                         class="hidden lg:block absolute inset-0 w-full h-full object-cover object-[16%_center] transform scale-[1.03] transition-transform duration-1000 filter brightness-[0.75] contrast-[1.05]"
+                        width="1376" height="768" fetchpriority="high" decoding="async"
                     />
 
                     <!-- Atmospheric Cinematic Gradients for Desktop -->
@@ -760,9 +761,10 @@ onUnmounted(() => {
                     <!-- Mobile Chef Upper Visual Banner (< lg) -->
                     <div class="block lg:hidden relative w-full h-24 sm:h-52 overflow-hidden shrink-0">
                         <img
-                            src="/images/tedallal-chef-hero.jpg"
+                            src="/images/tedallal-chef-hero.webp"
                             alt="Executive Chef Plating Exquisite Cuisine"
                             class="w-full h-full object-cover object-[center_28%]"
+                            width="1376" height="768" fetchpriority="high" decoding="async"
                         />
                         <div class="absolute inset-0 bg-gradient-to-t from-[#0C0C0E] via-transparent to-black/30"></div>
                         <div class="absolute bottom-1.5 start-2.5 sm:bottom-3 sm:start-4 flex items-center gap-1.5 sm:gap-2 px-2 py-0.5 sm:px-3 sm:py-1 rounded-full bg-black/75 border border-amber-500/40 backdrop-blur-md">
@@ -938,9 +940,10 @@ onUnmounted(() => {
                         <!-- Image Mockup -->
                         <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black/60 shadow-inner group-hover:scale-[1.02] transition-transform duration-500">
                             <img
-                                src="/images/tedallal-qr-phone-mockup.jpg"
+                                src="/images/tedallal-qr-phone-mockup.webp"
                                 alt="Luxury Digital QR Menu"
                                 class="w-full h-full object-cover"
+                                width="1200" height="896" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none"></div>
                         </div>
@@ -997,9 +1000,10 @@ onUnmounted(() => {
                         <!-- Image Mockup -->
                         <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black/60 shadow-inner group-hover:scale-[1.02] transition-transform duration-500">
                             <img
-                                src="/images/tedallal-kds-tablet-mockup.jpg"
+                                src="/images/tedallal-kds-tablet-mockup.webp"
                                 alt="Kitchen Display System KDS"
                                 class="w-full h-full object-cover"
+                                width="1200" height="896" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none"></div>
                         </div>
@@ -1050,9 +1054,10 @@ onUnmounted(() => {
                         <!-- Image Mockup -->
                         <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black/60 shadow-inner group-hover:scale-[1.02] transition-transform duration-500">
                             <img
-                                src="/images/tedallal-analytics-chart-mockup.jpg"
+                                src="/images/tedallal-analytics-chart-mockup.webp"
                                 alt="Executive Financial Analytics graph"
                                 class="w-full h-full object-cover"
+                                width="1376" height="768" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none"></div>
                         </div>
@@ -1088,9 +1093,10 @@ onUnmounted(() => {
 
                         <div class="relative w-full aspect-[16/9] rounded-2xl overflow-hidden border border-white/10 bg-black/60 shadow-inner group-hover:scale-[1.01] transition-transform duration-500">
                             <img
-                                src="/images/tedallal-floor-plan-mockup.jpg"
+                                src="/images/tedallal-floor-plan-mockup.webp"
                                 alt="Interactive Table Floor Plan"
                                 class="w-full h-full object-cover"
+                                width="1376" height="768" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent pointer-events-none"></div>
                         </div>
@@ -1296,8 +1302,8 @@ onUnmounted(() => {
                             </div>
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-3">
-                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.jpg" :alt="currentLocale === 'ar' ? 'تحليلات ومؤشرات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
-                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.jpg" :alt="currentLocale === 'ar' ? 'شاشة متابعة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.webp" :alt="currentLocale === 'ar' ? 'تحليلات ومؤشرات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.webp" :alt="currentLocale === 'ar' ? 'شاشة متابعة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
                         </div>
                     </article>
                 </div>
@@ -1333,15 +1339,15 @@ onUnmounted(() => {
                 <div id="restaurant-controls" v-show="activeTourTab === 'control'" class="grid items-center gap-6 lg:grid-cols-2">
                     <article class="overflow-hidden rounded-3xl border p-3 shadow-2xl" :class="isDark ? 'border-amber-400/20 bg-[#111827]/80' : 'border-stone-200 bg-white shadow-stone-900/10'">
                         <div class="relative overflow-hidden rounded-2xl bg-stone-950">
-                            <img src="/images/tedallal-platform-hero.jpg" :alt="currentLocale === 'ar' ? 'واجهة منصة تدلّل لإدارة المطاعم' : 'Tedallal platform management overview'" class="h-64 w-full object-cover opacity-85 sm:h-80" loading="lazy" />
+                            <img src="/images/tedallal-platform-hero.webp" :alt="currentLocale === 'ar' ? 'واجهة منصة تدلّل لإدارة المطاعم' : 'Tedallal platform management overview'" class="h-64 w-full object-cover opacity-85 sm:h-80" loading="lazy" />
                             <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 via-stone-950/80 to-transparent p-5 pt-16">
                                 <span class="mb-2 inline-flex rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[10px] font-black tracking-wide text-amber-200">{{ currentLocale === 'ar' ? 'لوحة إدارة المنصة' : 'PLATFORM CONTROL CENTER' }}</span>
                                 <p class="text-sm font-bold text-white">{{ currentLocale === 'ar' ? 'إعدادات مستقلة وواضحة لكل مطعم' : 'Clear, independent settings for every restaurant' }}</p>
                             </div>
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-3">
-                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.jpg" :alt="currentLocale === 'ar' ? 'تحليلات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
-                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.jpg" :alt="currentLocale === 'ar' ? 'شاشة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.webp" :alt="currentLocale === 'ar' ? 'تحليلات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.webp" :alt="currentLocale === 'ar' ? 'شاشة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
                         </div>
                     </article>
                     <div class="px-1 py-3" :dir="currentLocale === 'ar' ? 'rtl' : 'ltr'">
@@ -1549,9 +1555,9 @@ onUnmounted(() => {
                     <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra">
                         <div class="relative w-full aspect-[16/10] overflow-hidden">
                             <img
-                                src="/images/storyboard/scene_3_tedallal_qr_solution_1793695540137.jpg"
+                                src="/images/storyboard/scene_3_tedallal_qr_solution_1793695540137.webp"
                                 alt="مسح QR على طاولة رخامية"
-                                class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700"
+                                class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700" width="1600" height="1000" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-[#0a0f1d] via-transparent to-transparent"></div>
                             <span class="absolute top-4 start-4 px-3 py-1 rounded-full bg-stone-950/80 text-amber-300 text-xs font-black border border-amber-500/40 backdrop-blur-md">
@@ -1579,9 +1585,9 @@ onUnmounted(() => {
                     <div class="rounded-3xl border overflow-hidden flex flex-col justify-between transition-all glass-ultra">
                         <div class="relative w-full aspect-[16/10] overflow-hidden">
                             <img
-                                src="/images/storyboard/scene_4_kitchen_kds_automation_1793695563497.jpg"
+                                src="/images/storyboard/scene_4_kitchen_kds_automation_1793695563497.webp"
                                 alt="شاشة الشيف KDS في المطبخ"
-                                class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700"
+                                class="w-full h-full object-cover transform hover:scale-105 transition-transform duration-700" width="1600" height="1000" loading="lazy" decoding="async"
                             />
                             <div class="absolute inset-0 bg-gradient-to-t from-[#0a0f1d] via-transparent to-transparent"></div>
                             <span class="absolute top-4 start-4 px-3 py-1 rounded-full bg-emerald-950/80 text-emerald-300 text-xs font-black border border-emerald-500/40 backdrop-blur-md">
@@ -2213,5 +2219,25 @@ onUnmounted(() => {
 .light-mode-theme a[class*="border-white\/20"]:hover {
     background-color: #FAF5EB !important;
     border-color: #B48C3C !important;
+}
+
+/* Keep the glass visual on touch devices without expensive backdrop effects. */
+@media (hover: none), (max-width: 767px) {
+    .glass-ultra {
+        backdrop-filter: blur(7px) saturate(115%);
+        -webkit-backdrop-filter: blur(7px) saturate(115%);
+        box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        transition: border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .light-mode-theme .glass-ultra {
+        backdrop-filter: blur(7px) saturate(115%) !important;
+        -webkit-backdrop-filter: blur(7px) saturate(115%) !important;
+        box-shadow: 0 8px 20px -12px rgba(28, 25, 23, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+    }
+
+    .glass-ultra:hover {
+        box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
 }
 </style>

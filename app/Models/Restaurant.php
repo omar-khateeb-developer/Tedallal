@@ -129,6 +129,13 @@ class Restaurant extends Model
                 $clean = ltrim(parse_url($value, PHP_URL_PATH) ?? '', '/');
                 $publicFile = public_path($clean);
                 if (file_exists($publicFile) && is_file($publicFile)) {
+                    if (preg_match('/\.(jpe?g|png)$/i', $clean) === 1) {
+                        $webpPath = preg_replace('/\.(jpe?g|png)$/i', '.webp', $clean);
+                        if (is_string($webpPath) && is_file(public_path($webpPath))) {
+                            return '/' . $webpPath;
+                        }
+                    }
+
                     return '/' . $clean;
                 }
                 return null;
@@ -144,7 +151,15 @@ class Restaurant extends Model
                 if (str_starts_with($value, 'http')) {
                     $value = parse_url($value, PHP_URL_PATH);
                 }
-                return '/' . ltrim($value, '/');
+                $clean = ltrim($value, '/');
+                if (preg_match('/\.(jpe?g|png)$/i', $clean) === 1) {
+                    $webpPath = preg_replace('/\.(jpe?g|png)$/i', '.webp', $clean);
+                    if (is_string($webpPath) && is_file(public_path($webpPath))) {
+                        return '/' . $webpPath;
+                    }
+                }
+
+                return '/' . $clean;
             },
         );
     }

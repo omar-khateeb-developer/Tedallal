@@ -2,8 +2,9 @@
 import AdminNav from '@/Components/Admin/AdminNav.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import axios from 'axios';
+import { ensureEcho } from '@/echo';
 import { getFloorZoneLabel, TABLE_STAGE_LABELS } from '@/types/floorPlan';
 import { useToast } from '@/composables/useToast';
 
@@ -41,6 +42,8 @@ const editingName = ref('');
 const editingType = ref<'dine_in' | 'takeaway'>('dine_in');
 const loading = ref(false);
 const message = ref('');
+let tableRealtimeActive = false;
+const tableChannelName = `restaurant.${props.restaurant?.id || (page.props.auth as any)?.restaurant?.id}.orders`;
 
 async function reload() {
     const { data } = await axios.get('/api/admin/tables');
@@ -164,6 +167,7 @@ function stageBadgeText(table: TableRow): string {
 }
 
 onMounted(() => {
+    tableRealtimeActive = true;
     tables.value = [...props.tables];
     try {
         const tab = new URLSearchParams(window.location.search).get('tab');
@@ -173,8 +177,10 @@ onMounted(() => {
     } catch (_) {}
 
     const restId = props.restaurant?.id || (page.props.auth as any)?.restaurant?.id;
-    if (restId && (window as any).Echo) {
-        (window as any).Echo.private(`restaurant.${restId}.orders`)
+    if (restId) {
+        void ensureEcho().then((echo) => {
+            if (!tableRealtimeActive || !echo) return;
+            echo.private(tableChannelName)
             .listen('.table.updated', (payload: { table?: TableRow; deleted?: boolean }) => {
                 if (!payload.table) return;
                 if (payload.deleted) {
@@ -188,7 +194,13 @@ onMounted(() => {
                     tables.value.push(payload.table);
                 }
             });
+        });
     }
+});
+
+onUnmounted(() => {
+    tableRealtimeActive = false;
+    window.Echo?.leave(tableChannelName);
 });
 </script>
 

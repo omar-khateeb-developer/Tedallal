@@ -6,6 +6,7 @@ import axios from 'axios';
 import { formatMoney } from '@/utils/money';
 import { soundAlerts } from '@/utils/soundAlerts';
 import { useToast } from '@/composables/useToast';
+import { ensureEcho } from '@/echo';
 
 const { showToast } = useToast();
 
@@ -121,11 +122,15 @@ async function loadOrder() {
     }
 }
 
+let orderStatusMounted = false;
+
 function subscribeToRealtime() {
     const channelName = props.broadcastChannel;
-    if (!window.Echo || !channelName) return;
+    if (!channelName) return;
 
-    window.Echo.channel(channelName).listen(
+    void ensureEcho().then((echo) => {
+        if (!orderStatusMounted || !echo) return;
+        echo.channel(channelName).listen(
         '.order.status_changed',
         (payload: { order: any }) => {
             if (payload.order) {
@@ -138,7 +143,8 @@ function subscribeToRealtime() {
                 notifyStatusChange(oldStatus, newStatus);
             }
         },
-    );
+        );
+    });
 }
 
 function onVisibilityChange() {
@@ -148,14 +154,18 @@ function onVisibilityChange() {
 }
 
 onMounted(() => {
+    orderStatusMounted = true;
     loadOrder();
     subscribeToRealtime();
-    pollTimer = setInterval(loadOrder, 10000);
+    pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') loadOrder();
+    }, 20000);
     window.addEventListener('focus', loadOrder);
     document.addEventListener('visibilitychange', onVisibilityChange);
 });
 
 onUnmounted(() => {
+    orderStatusMounted = false;
     if (pollTimer) clearInterval(pollTimer);
     window.removeEventListener('focus', loadOrder);
     document.removeEventListener('visibilitychange', onVisibilityChange);

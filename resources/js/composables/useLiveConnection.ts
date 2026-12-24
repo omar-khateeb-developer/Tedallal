@@ -1,4 +1,5 @@
 import { ref, onMounted, onUnmounted } from 'vue';
+import { ensureEcho } from '@/echo';
 
 export function useLiveConnection(onReconnectCallback?: () => void) {
     const isOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -37,9 +38,10 @@ export function useLiveConnection(onReconnectCallback?: () => void) {
         }
     }
 
-    function setupEchoListener() {
+    async function setupEchoListener() {
         try {
-            const pusher = (window as any).Echo?.connector?.pusher;
+            const echo = await ensureEcho();
+            const pusher = (echo as any)?.connector?.pusher;
             if (pusher && pusher.connection) {
                 pusher.connection.bind('state_change', (states: { previous: string; current: string }) => {
                     const current = states.current;

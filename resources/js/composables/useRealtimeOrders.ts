@@ -1,4 +1,5 @@
 import { onMounted, onUnmounted } from 'vue';
+import { ensureEcho } from '@/echo';
 
 interface OrderPayload {
     id: number;
@@ -34,14 +35,22 @@ export function useRestaurantOrders(
     },
 ) {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let disposed = false;
+    const refreshWhenVisible = () => {
+        if (document.visibilityState === 'visible') callbacks.onInitialLoad();
+    };
 
     onMounted(() => {
         callbacks.onInitialLoad();
         // Fallback polling every 60 seconds
-        pollTimer = setInterval(callbacks.onInitialLoad, 60000);
+        pollTimer = setInterval(() => {
+            if (document.visibilityState === 'visible') callbacks.onInitialLoad();
+        }, 60000);
+        document.addEventListener('visibilitychange', refreshWhenVisible);
 
-        if (restaurantId && window.Echo) {
-            window.Echo.private(`restaurant.${restaurantId}.orders`)
+        void ensureEcho().then((echo) => {
+            if (disposed || !restaurantId || !echo) return;
+            echo.private(`restaurant.${restaurantId}.orders`)
                 .listen('.order.created', (payload: { order: OrderPayload }) => {
                     callbacks.onOrderCreated(payload.order);
                 })
@@ -58,11 +67,13 @@ export function useRestaurantOrders(
                         callbacks.onServiceAttended(payload);
                     }
                 });
-        }
+        });
     });
 
     onUnmounted(() => {
+        disposed = true;
         if (pollTimer) clearInterval(pollTimer);
+        document.removeEventListener('visibilitychange', refreshWhenVisible);
 
         if (restaurantId && window.Echo) {
             window.Echo.leave(`restaurant.${restaurantId}.orders`);
@@ -76,15 +87,18 @@ export function useOrderStatusChannel(
 ) {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+    let disposed = false;
+
     onMounted(() => {
-        if (window.Echo) {
-            window.Echo.channel(`order.${orderNumber}`).listen(
+        void ensureEcho().then((echo) => {
+            if (disposed || !echo) return;
+            echo.channel(`order.${orderNumber}`).listen(
                 '.order.status_changed',
                 (payload: { order: OrderPayload }) => {
                     onStatusChange(payload.order);
                 },
             );
-        }
+        });
 
         pollTimer = setInterval(() => {
             // Polling fallback handled by parent component
@@ -92,6 +106,7 @@ export function useOrderStatusChannel(
     });
 
     onUnmounted(() => {
+        disposed = true;
         if (pollTimer) clearInterval(pollTimer);
 
         if (window.Echo) {

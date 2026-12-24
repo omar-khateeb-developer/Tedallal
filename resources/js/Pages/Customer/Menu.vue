@@ -928,6 +928,7 @@ onUnmounted(() => {
                             :alt="item.name"
                             width="160"
                             height="96"
+                            decoding="async"
                             loading="lazy"
                             :class="(item.image && !item.image.includes('tedallal-golden-logo'))
                                 ? 'h-full w-full object-cover group-hover:scale-105 transition-transform duration-300'
@@ -1094,6 +1095,9 @@ onUnmounted(() => {
                         <img
                             :src="item.image || defaultDishLogo"
                             :alt="item.name"
+                            width="320"
+                            height="240"
+                            decoding="async"
                             loading="lazy"
                             :class="[
                                 (item.image && !item.image.includes('tedallal-golden-logo'))
@@ -1213,6 +1217,9 @@ onUnmounted(() => {
                             <img
                                 :src="item.image || defaultDishLogo"
                                 :alt="item.name"
+                            width="120"
+                            height="90"
+                            decoding="async"
                                 loading="lazy"
                                 :class="[
                                     (item.image && !item.image.includes('tedallal-golden-logo'))

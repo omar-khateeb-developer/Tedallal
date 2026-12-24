@@ -60,6 +60,13 @@ class MenuItem extends Model
                 // Check physical file existence in public_path
                 $publicFile = public_path($clean);
                 if (file_exists($publicFile) && is_file($publicFile)) {
+                    if (preg_match('/\.(jpe?g|png)$/i', $clean) === 1) {
+                        $webpPath = preg_replace('/\.(jpe?g|png)$/i', '.webp', $clean);
+                        if (is_string($webpPath) && is_file(public_path($webpPath))) {
+                            return '/' . $webpPath;
+                        }
+                    }
+
                     return '/' . $clean;
                 }
 

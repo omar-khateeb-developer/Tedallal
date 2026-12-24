@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import axios from 'axios';
+import { ensureEcho } from '@/echo';
 import { formatMoney } from '@/utils/money';
 import { usePlatformWhatsapp } from '@/utils/platformWhatsapp';
 import { useToast } from '@/composables/useToast';
@@ -85,6 +86,7 @@ const activeTableId = ref<number | null>(null);
 const activeTable = computed(() => tables.value.find(t => t.id === activeTableId.value));
 const editorMode = ref<'monitor' | 'designer'>('monitor'); // monitor mode prevents accidental drag
 const displayMode = ref<'canvas' | 'grid'>('canvas');
+let floorPlanRealtimeActive = false;
 const stageFilter = ref<'all' | 'available' | 'busy' | 'alerts'>('all');
 const zoomLevel = ref<number>(1);
 const isSaving = ref(false);
@@ -624,6 +626,7 @@ async function attendTableServiceCall(tbl: TableItem) {
 }
 
 onMounted(() => {
+    floorPlanRealtimeActive = true;
     if (window.innerWidth < 768) {
         displayMode.value = 'grid';
     }
@@ -641,8 +644,10 @@ onMounted(() => {
         }
     } catch (_) {}
 
-    if (props.restaurant?.id && (window as any).Echo) {
-        (window as any).Echo.private(`restaurant.${props.restaurant.id}.orders`)
+    if (props.restaurant?.id) {
+        void ensureEcho().then((echo) => {
+            if (!floorPlanRealtimeActive || !echo) return;
+            echo.private(`restaurant.${props.restaurant.id}.orders`)
             .listen('.table.updated', (payload: { table?: TableItem; deleted?: boolean }) => {
                 if (!payload.table) return;
                 if (payload.deleted) {
@@ -714,6 +719,7 @@ onMounted(() => {
                     tbl.service_call = null;
                 }
             });
+        });
     }
 
     turnTicker = setInterval(() => {
@@ -731,6 +737,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    floorPlanRealtimeActive = false;
     if (turnTicker) clearInterval(turnTicker);
 
     if (props.restaurant?.id && (window as any).Echo) {

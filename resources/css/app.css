@@ -181,3 +181,15 @@ button, a, input, select, textarea, [role="button"] {
         outline-offset: 2px;
     }
 }
+
+/* Honor system accessibility preferences and avoid costly motion on request. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
