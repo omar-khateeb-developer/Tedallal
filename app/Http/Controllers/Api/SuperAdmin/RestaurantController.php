@@ -18,7 +18,7 @@ class RestaurantController extends ApiController
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'type' => 'sometimes|string|in:postpaid,prepaid',
+            'type' => 'sometimes|string|in:postpaid,prepaid,mini_coffee',
             'plan' => 'sometimes|string|in:basic,pro,max',
             'subscription_days' => 'sometimes|nullable|integer|min:0|max:3650',
             'is_trial' => 'sometimes|boolean',
@@ -49,7 +49,9 @@ class RestaurantController extends ApiController
             'grace_hours' => isset($validated['grace_hours']) ? (int) $validated['grace_hours'] : 72,
             'agreed_price' => $validated['agreed_price'] ?? null,
             'billing_currency' => isset($validated['billing_currency']) ? strtoupper((string) $validated['billing_currency']) : null,
-            'windows_count' => ($validated['type'] ?? 'postpaid') === 'prepaid' ? (int) ($validated['windows_count'] ?? 1) : 1,
+            'windows_count' => ($validated['type'] ?? 'postpaid') === 'mini_coffee'
+                ? 1
+                : (($validated['type'] ?? 'postpaid') === 'prepaid' ? (int) ($validated['windows_count'] ?? 1) : 1),
             'phone' => $validated['phone'] ?? null,
             'address' => $validated['address'] ?? null,
             'currency' => $validated['currency'] ?? 'SYP',
@@ -95,7 +97,7 @@ class RestaurantController extends ApiController
     {
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
-            'type' => 'sometimes|required|string|in:postpaid,prepaid',
+            'type' => 'sometimes|required|string|in:postpaid,prepaid,mini_coffee',
             'plan' => 'sometimes|required|string|in:basic,pro,max',
             'subscription_expires_at' => 'sometimes|nullable|date',
             'extend_days' => 'sometimes|nullable|integer|min:1|max:3650',

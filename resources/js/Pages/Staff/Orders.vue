@@ -225,7 +225,7 @@ const onDrop = async (newStatus: string) => {
 
 const authUser = computed(() => (page.props.auth as any)?.user);
 const authRestaurant = computed(() => (page.props.auth as any)?.restaurant);
-const isPrepaid = computed(() => authRestaurant.value?.type === 'prepaid');
+const isPrepaid = computed(() => ['prepaid', 'mini_coffee'].includes(authRestaurant.value?.type));
 const totalWindows = computed(() => (authRestaurant.value?.windows_count as number) || 1);
 
 // النافذة المحددة لهذا الجهاز / الموظف (إذا كان الشيف مرتبطاً بنافذة افتراضية تُستخدم تلقائياً)

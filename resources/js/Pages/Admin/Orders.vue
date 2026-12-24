@@ -68,7 +68,7 @@ const page = usePage();
 const restaurantId = computed(() => page.props.restaurantId as number | undefined);
 const authRestaurant = computed(() => (page.props.auth as any)?.restaurant);
 const authUser = computed(() => (page.props.auth as any)?.user);
-const isPrepaid = computed(() => authRestaurant.value?.type === 'prepaid');
+const isPrepaid = computed(() => ['prepaid', 'mini_coffee'].includes(authRestaurant.value?.type));
 const isAdminUser = computed(() => {
     const role = authUser.value?.role;
     return role === 'admin' || role === 'super_admin' || authUser.value?.is_super_admin;

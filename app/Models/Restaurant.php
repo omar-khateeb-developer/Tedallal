@@ -91,7 +91,7 @@ class Restaurant extends Model
 
     public function isPrepaid(): bool
     {
-        return ($this->type ?? 'postpaid') === 'prepaid';
+        return in_array(($this->type ?? 'postpaid'), ['prepaid', 'mini_coffee'], true);
     }
 
     public static function generateUniqueSlug(string $name): string
@@ -111,6 +111,11 @@ class Restaurant extends Model
     public function isPostpaid(): bool
     {
         return ($this->type ?? 'postpaid') === 'postpaid';
+    }
+
+    public function isMiniCoffee(): bool
+    {
+        return ($this->type ?? 'postpaid') === 'mini_coffee';
     }
 
     protected function logo(): \Illuminate\Database\Eloquent\Casts\Attribute

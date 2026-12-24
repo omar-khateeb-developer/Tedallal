@@ -209,7 +209,22 @@ function fieldError(field: string): string | undefined {
                                         </div>
                                     </div>
 
-                                    <!-- حقول خاصة بنظام الدفع المسبق: عدد النوافذ وعدد الطاولات -->
+                                    <button
+                                        type="button"
+                                        @click="form.type = 'mini_coffee'; form.windows_count = 1"
+                                        :class="[
+                                            'w-full p-4 rounded-2xl border-2 text-right transition-all flex items-start gap-3.5 cursor-pointer',
+                                            form.type === 'mini_coffee' ? 'border-amber-600 bg-amber-50/70 shadow-xs' : 'border-gray-200 hover:border-gray-300 bg-white'
+                                        ]"
+                                    >
+                                        <div class="text-2xl p-2 rounded-xl bg-white shadow-xs shrink-0">☕</div>
+                                        <div>
+                                            <p class="font-bold text-sm text-gray-900">مقهى صغير (Mini Coffee)</p>
+                                            <p class="text-xs text-gray-500 mt-1 leading-relaxed">تشغيل مبسط بدفع مسبق، نافذة استلام واحدة، ودعوة تلقائية لعجلة الحظ بعد تأكيد الدفع.</p>
+                                        </div>
+                                    </button>
+
+                                    <!-- حقول خاصة بنظام الدفع المسبق -->
                                     <div v-if="form.type === 'prepaid'" class="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-amber-50/60 border border-amber-200">
                                         <div>
                                             <label for="restaurant-windows" class="block text-xs font-bold text-amber-900 mb-1">

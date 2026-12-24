@@ -274,7 +274,7 @@ async function save() {
         formData.append('currency', form.value.currency);
         formData.append('auto_print_trigger', form.value.auto_print_trigger);
         formData.append('auto_print_on_ready', form.value.auto_print_trigger === 'on_ready' ? '1' : '0');
-        if (restaurant.value?.type === 'prepaid') {
+        if (restaurant.value?.type === 'prepaid' || restaurant.value?.type === 'mini_coffee') {
             formData.append('windows_count', form.value.windows_count.toString());
         }
         if (form.value.navbar_image) {
@@ -394,7 +394,7 @@ onUnmounted(stopWaPolling);
             <div class="mx-auto max-w-3xl">
             <form v-if="restaurant" class="space-y-4 rounded-2xl bg-white dark:bg-[#0a0f1d] p-6 shadow-xs border border-slate-100 dark:border-slate-800" @submit.prevent="save">
                 <!-- بطاقة توضيح نوع نظام المطعم -->
-                <div v-if="restaurant.type === 'prepaid'" class="rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-4">
+                <div v-if="restaurant.type === 'prepaid' || restaurant.type === 'mini_coffee'" class="rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 p-4">
                     <div class="flex items-center gap-2 mb-3">
                         <span class="text-xl">⚡</span>
                         <div>

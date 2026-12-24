@@ -17,7 +17,7 @@ export type PageProps<
         restaurant?: {
             id: number;
             name: string;
-            type?: 'prepaid' | 'postpaid' | string;
+            type?: 'prepaid' | 'postpaid' | 'mini_coffee' | string;
             type_label?: string;
             windows_count?: number;
             currency: string;

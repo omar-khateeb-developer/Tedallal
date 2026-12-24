@@ -43,7 +43,7 @@ class RegisteredUserController extends Controller
             'restaurant_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:30'],
             'currency' => ['nullable', 'string', Rule::in(['SYP', 'SAR', 'AED', 'USD', 'JOD', 'IQD'])],
-            'type' => ['nullable', 'string', Rule::in(['postpaid', 'prepaid'])],
+            'type' => ['nullable', 'string', Rule::in(['postpaid', 'prepaid', 'mini_coffee'])],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],

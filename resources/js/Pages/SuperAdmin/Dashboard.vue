@@ -256,6 +256,7 @@ const toggleStatus = async (restaurant: any) => {
 };
 
 const toggleRestaurantType = async (restaurant: any) => {
+    if (restaurant.type === 'mini_coffee') return;
     const newType = restaurant.type === 'prepaid' ? 'postpaid' : 'prepaid';
     const confirmMsg = newType === 'prepaid'
         ? `هل تريد تحويل نظام «${restaurant.name}» إلى دفع مسبق (كاشير ونوافذ تسليم)؟`
@@ -680,6 +681,20 @@ onMounted(() => {
                                                                 <p class="text-xs text-gray-500 mt-0.5 leading-relaxed">
                                                                     يدفع الزبون عند الكاشير أولاً، ثم يُحوّل الطلب لنوافذ المطبخ للاستلام والتتبع.
                                                                 </p>
+                                                            </div>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            @click="form.type = 'mini_coffee'; form.windows_count = 1"
+                                                            :class="[
+                                                                'p-3.5 rounded-2xl border-2 text-right transition-all flex items-start gap-3 cursor-pointer',
+                                                                form.type === 'mini_coffee' ? 'border-amber-600 bg-amber-50/80 shadow-xs ring-2 ring-amber-500/20' : 'border-gray-200 hover:border-gray-300 bg-white'
+                                                            ]"
+                                                        >
+                                                            <div class="text-2xl p-1.5 rounded-xl bg-white shadow-xs shrink-0">☕</div>
+                                                            <div>
+                                                                <p class="font-bold text-sm text-gray-900">مقهى صغير (Mini Coffee)</p>
+                                                                <p class="text-xs text-gray-500 mt-0.5 leading-relaxed">دفع مسبق مبسط بنافذة واحدة، مع عجلة حظ تظهر للزبون بعد تأكيد الدفع.</p>
                                                             </div>
                                                         </button>
                                                     </div>
@@ -1243,7 +1258,14 @@ onMounted(() => {
                                     <td class="p-3 border text-center">
                                         <div class="inline-flex items-center gap-2">
                                             <span
-                                                v-if="restaurant.type === 'prepaid'"
+                                                v-if="restaurant.type === 'mini_coffee'"
+                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300"
+                                                title="Mini Coffee"
+                                            >
+                                                <span>☕ Mini Coffee</span>
+                                            </span>
+                                            <span
+                                                v-else-if="restaurant.type === 'prepaid'"
                                                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300"
                                                 title="دفع مسبق: كاشير ونوافذ تحضير وتسليم"
                                             >
@@ -1260,6 +1282,7 @@ onMounted(() => {
                                                 <span>🍽️ دفع لاحق</span>
                                             </span>
                                             <button
+                                                v-if="restaurant.type !== 'mini_coffee'"
                                                 @click="toggleRestaurantType(restaurant)"
                                                 type="button"
                                                 class="p-1 rounded-lg text-gray-400 hover:text-amber-700 hover:bg-amber-50 transition"

@@ -164,7 +164,16 @@ onUnmounted(() => {
     }
 });
 
-const isPrepaid = computed(() => order.value?.restaurant_type === 'prepaid');
+const isPrepaid = computed(() =>
+    order.value?.restaurant_type === 'prepaid' || order.value?.restaurant_type === 'mini_coffee'
+);
+const showMiniCoffeeWheel = computed(() =>
+    order.value?.restaurant_type === 'mini_coffee'
+    && Boolean(order.value?.paid_at)
+    && Boolean(props.wheelToken)
+    && !props.isWheelClaimed
+    && order.value?.status !== 'cancelled'
+);
 
 const canRequestBill = computed(() => {
     if (props.isReadOnly) return false;
@@ -461,6 +470,14 @@ const currentStepIndex = computed(() => {
                         {{ (order.service_type ?? 'dine_in') === 'takeaway' ? '(اختياري: لمشاركة ملخص الطلب ورقم الاستلام عبر واتساب)' : '(اختياري: لمشاركة ملخص الطلب وحساب الطاولة مع أصدقائك عبر واتساب)' }}
                     </p>
                 </div>
+            </div>
+
+            <div v-if="showMiniCoffeeWheel" class="mt-3 rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-4 text-center shadow-sm dark:border-amber-700 dark:from-amber-950/50 dark:to-orange-950/30">
+                <p class="text-sm font-black text-amber-950 dark:text-amber-200">🎉 طلبك مدفوع! جرّب حظك</p>
+                <p class="mt-1 text-xs text-amber-800 dark:text-amber-300">لف عجلة الحظ واربح كود خصم لزيارتك القادمة.</p>
+                <a :href="`/wheel/${wheelToken}`" class="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-amber-500 px-4 py-3 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.98]">
+                    🎁 لف عجلة الحظ
+                </a>
             </div>
 
             <!-- Sticky Back Button -->
