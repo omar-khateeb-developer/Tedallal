@@ -32,7 +32,8 @@ class OrderPrintController extends Controller
         $wheelUrl = null;
 
         // Generate unique lucky wheel QR code printed on invoice unless cancelled, zero-total, or already using a wheel voucher
-        $eligibleForWheel = $order->status !== \App\Enums\OrderStatus::Cancelled
+        $eligibleForWheel = $restaurant->hasOffersFeature()
+            && $order->status !== \App\Enums\OrderStatus::Cancelled
             && (float) $order->total > 0
             && ! ($order->promoCode && $order->promoCode->source === 'wheel');
 

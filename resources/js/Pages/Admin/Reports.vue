@@ -347,7 +347,8 @@ function exportVoucher(format: 'al_ameen' | 'al_bayan' | 'universal_excel') {
             <div class="p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-100 dark:border-slate-800 shadow-sm space-y-4 print:hidden" dir="rtl">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <!-- Period Type Tabs -->
-                    <div class="inline-flex p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start">
+                    <div class="w-full max-w-full overflow-x-auto overscroll-x-contain touch-pan-x self-start">
+                    <div class="inline-flex min-w-max p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                         <button
                             @click="activeView = 'daily'"
                             class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
@@ -383,6 +384,7 @@ function exportVoucher(format: 'al_ameen' | 'al_bayan' | 'universal_excel') {
                             <span>🔍</span>
                             <span>فترة مخصصة</span>
                         </button>
+                    </div>
                     </div>
 
                     <!-- Year & Month Selectors -->

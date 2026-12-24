@@ -249,7 +249,8 @@ const categoryChartOptions = {
             <!-- Dashboard Content -->
             <div v-else>
                 <!-- Navigation Tabs -->
-                <div class="flex items-center gap-2 mb-6 border-b border-stone-200 dark:border-slate-800 pb-3">
+                <div class="mb-6 w-full overflow-x-auto overscroll-x-contain touch-pan-x border-b border-stone-200 dark:border-slate-800 pb-3">
+                <div class="flex w-max min-w-full items-center gap-2">
                     <button
                         @click="activeTab = 'overview'"
                         type="button"
@@ -274,6 +275,7 @@ const categoryChartOptions = {
                         <span>ذكاء الأعمال وهندسة المنيو</span>
                         <span v-if="!$page.props.auth.restaurant?.features?.menu_engineering" class="text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 rounded-md font-bold">باقة إضافية 🔒</span>
                     </button>
+                </div>
                 </div>
 
                 <!-- TAB 1: General Analytics Overview -->

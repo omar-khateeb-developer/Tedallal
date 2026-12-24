@@ -58,6 +58,35 @@ class OrderPrintTest extends TestCase
         $response->assertSee('وجبة شاورما دجاج');
         $response->assertSee('زيادة ثوم وبطاطا مقرمشة');
         $response->assertSee($restaurant->name);
+        $response->assertViewHas('wheelQrBase64', null);
+        $this->assertDatabaseMissing('order_wheel_tokens', ['order_id' => $order->id]);
+    }
+
+    public function test_offer_enabled_restaurant_prints_order_wheel_qr(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $restaurant = Restaurant::findOrFail($admin->restaurant_id);
+        $restaurant->update([
+            'features' => array_merge($restaurant->features ?? [], ['offers' => true]),
+        ]);
+
+        $table = RestaurantTable::where('restaurant_id', $restaurant->id)->firstOrFail();
+        $session = app(TableSessionService::class)->resolveOrCreate($table);
+        $order = Order::create([
+            'restaurant_id' => $restaurant->id,
+            'table_id' => $table->id,
+            'table_session_id' => $session->id,
+            'order_number' => 'ORD-WHEEL-QR-01',
+            'status' => 'pending',
+            'subtotal' => 25.00,
+            'total' => 25.00,
+        ]);
+
+        $response = $this->actingAs($admin)->get("/admin/orders/{$order->id}/print");
+
+        $response->assertOk();
+        $response->assertViewHas('wheelQrBase64', fn ($qr) => is_string($qr) && $qr !== '');
+        $this->assertDatabaseHas('order_wheel_tokens', ['order_id' => $order->id]);
     }
 
     public function test_staff_with_manage_orders_can_view_order_print_receipt(): void

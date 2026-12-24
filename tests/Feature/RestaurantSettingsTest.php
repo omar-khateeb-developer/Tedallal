@@ -25,11 +25,13 @@ class RestaurantSettingsTest extends TestCase
         $response = $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
             'name' => 'مطعم محدّث',
             'phone' => '+963511111111',
+            'address' => 'عنوان المطعم الجديد',
         ]);
 
         $response->assertOk()
             ->assertJsonPath('data.name', 'مطعم محدّث')
-            ->assertJsonPath('data.phone', '+963511111111');
+            ->assertJsonPath('data.phone', '+963511111111')
+            ->assertJsonPath('data.address', 'عنوان المطعم الجديد');
     }
 
     public function test_staff_cannot_update_restaurant_settings(): void
