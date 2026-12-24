@@ -320,7 +320,7 @@ const activeBridgeTab = ref<'dining' | 'kitchen'>('dining');
 // =========================================================================
 // 6. Interactive Bento & Operating Mode
 // =========================================================================
-const activeTourTab = ref<'operations' | 'menu' | 'growth'>('operations');
+const activeTourTab = ref<'operations' | 'menu' | 'growth' | 'control'>('operations');
 const selectedOperatingMode = ref<'postpaid' | 'prepaid'>('postpaid');
 const luckyWheelSpinning = ref(false);
 const luckyWheelWonVoucher = ref<string | null>('VIP-WELCOME-15%');
@@ -906,6 +906,9 @@ onUnmounted(() => {
                         >
                             🎡 {{ currentLocale === 'ar' ? 'الولاء وأوضاع التشغيل' : 'Modes & Loyalty' }}
                         </button>
+                        <button type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer" :class="activeTourTab === 'control' ? 'bg-gradient-to-r from-[#BF953F] to-[#B38728] text-stone-950 shadow-sm' : (isDark ? 'text-stone-300 hover:text-white' : 'text-stone-700 hover:bg-stone-100')" @click="activeTourTab = 'control'">
+                            {{ currentLocale === 'ar' ? 'إدارة المطاعم' : 'Restaurant Controls' }}
+                        </button>
                     </div>
                 </div>
 
@@ -1292,6 +1295,10 @@ onUnmounted(() => {
                                 </div>
                             </div>
                         </div>
+                        <div class="mt-3 grid grid-cols-2 gap-3">
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.jpg" :alt="currentLocale === 'ar' ? 'تحليلات ومؤشرات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.jpg" :alt="currentLocale === 'ar' ? 'شاشة متابعة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
+                        </div>
                     </article>
                 </div>
 
@@ -1320,6 +1327,32 @@ onUnmounted(() => {
                         {{ currentLocale === 'ar' ? 'فعّل المنظومة لمطعمك ➔' : 'Activate for Your Restaurant ➔' }}
                     </button>
                 </div>
+                </div>
+
+                <!-- TAB 4: CENTRAL RESTAURANT CONTROLS -->
+                <div id="restaurant-controls" v-show="activeTourTab === 'control'" class="grid items-center gap-6 lg:grid-cols-2">
+                    <article class="overflow-hidden rounded-3xl border p-3 shadow-2xl" :class="isDark ? 'border-amber-400/20 bg-[#111827]/80' : 'border-stone-200 bg-white shadow-stone-900/10'">
+                        <div class="relative overflow-hidden rounded-2xl bg-stone-950">
+                            <img src="/images/tedallal-platform-hero.jpg" :alt="currentLocale === 'ar' ? 'واجهة منصة تدلّل لإدارة المطاعم' : 'Tedallal platform management overview'" class="h-64 w-full object-cover opacity-85 sm:h-80" loading="lazy" />
+                            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 via-stone-950/80 to-transparent p-5 pt-16">
+                                <span class="mb-2 inline-flex rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-1 text-[10px] font-black tracking-wide text-amber-200">{{ currentLocale === 'ar' ? 'لوحة إدارة المنصة' : 'PLATFORM CONTROL CENTER' }}</span>
+                                <p class="text-sm font-bold text-white">{{ currentLocale === 'ar' ? 'إعدادات مستقلة وواضحة لكل مطعم' : 'Clear, independent settings for every restaurant' }}</p>
+                            </div>
+                        </div>
+                        <div class="mt-3 grid grid-cols-2 gap-3">
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-analytics-chart-mockup.jpg" :alt="currentLocale === 'ar' ? 'تحليلات المطعم' : 'Restaurant analytics and performance'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'التحليلات والأداء' : 'Analytics & performance' }}</figcaption></figure>
+                            <figure class="relative overflow-hidden rounded-xl border border-white/10"><img src="/images/tedallal-kds-tablet-mockup.jpg" :alt="currentLocale === 'ar' ? 'شاشة تجهيز الطلبات' : 'Kitchen order workflow display'" class="h-24 w-full object-cover sm:h-28" loading="lazy"><figcaption class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950 to-transparent px-2 pb-2 pt-5 text-[10px] font-bold text-white">{{ currentLocale === 'ar' ? 'سير الطلبات بالمطبخ' : 'Kitchen order workflow' }}</figcaption></figure>
+                        </div>
+                    </article>
+                    <div class="px-1 py-3" :dir="currentLocale === 'ar' ? 'rtl' : 'ltr'">
+                        <span class="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black" :class="isDark ? 'border-amber-400/25 bg-amber-400/10 text-amber-300' : 'border-amber-700/20 bg-amber-50 text-amber-800'"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>{{ currentLocale === 'ar' ? 'تحكم تشغيلي متعدد المطاعم' : 'Multi-restaurant operations' }}</span>
+                        <h3 class="mb-3 text-2xl font-black leading-tight sm:text-3xl" :class="isDark ? 'text-white' : 'text-stone-900'">{{ currentLocale === 'ar' ? 'كل مطعم له إعداداته. والمنصة تدار من مكان واحد.' : 'Every restaurant, configured from one place.' }}</h3>
+                        <p class="mb-5 text-sm leading-7" :class="isDark ? 'text-stone-300' : 'text-stone-600'">{{ currentLocale === 'ar' ? 'يدير مدير المنصة بيانات المطعم ونموذج الدفع والميزات، ويضبط تفاصيل الطباعة والعروض والولاء بما يناسب طريقة عمل كل منشأة.' : 'Platform managers can update restaurant details, payment models, enabled features, printing, offers, and loyalty settings to fit each operation.' }}</p>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div v-for="item in (currentLocale === 'ar' ? [{title:'هوية وتشغيل',body:'الاسم، التواصل، العملة ونموذج الدفع.'},{title:'ميزات حسب الحاجة',body:'العروض، التحليلات، واتساب وأدوات التشغيل.'},{title:'تحكم في سير العمل',body:'نوافذ التحضير وتوقيت الطباعة.'},{title:'ولاء قابل للضبط',body:'شروط الجائزة ومكافآت الزيارات.'}] : [{title:'Identity & operations',body:'Details, currency, and payment model.'},{title:'Features on demand',body:'Offers, analytics, WhatsApp, and tools.'},{title:'Workflow controls',body:'Preparation windows and print timing.'},{title:'Configurable loyalty',body:'Reward rules and visit milestones.'}])" :key="item.title" class="rounded-2xl border p-3.5" :class="isDark ? 'border-white/10 bg-white/[0.04]' : 'border-stone-200 bg-white/80'"><p class="mb-1 text-xs font-black" :class="isDark ? 'text-amber-300' : 'text-stone-900'">{{ item.title }}</p><p class="text-xs leading-5" :class="isDark ? 'text-stone-400' : 'text-stone-600'">{{ item.body }}</p></div>
+                        </div>
+                        <a href="#consultation" class="mt-5 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#BF953F] to-[#B38728] px-5 py-3 text-sm font-black text-stone-950 shadow-lg shadow-amber-900/10 transition hover:-translate-y-0.5">{{ currentLocale === 'ar' ? 'ناقش إعدادات مطعمك' : 'Discuss your setup' }} <span class="ms-2" aria-hidden="true">→</span></a>
+                    </div>
                 </div>
 
                 <!-- TAB 3: GROWTH, MODES & LOYALTY -->

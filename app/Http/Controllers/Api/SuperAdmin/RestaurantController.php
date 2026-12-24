@@ -111,6 +111,14 @@ class RestaurantController extends ApiController
             'currency' => 'sometimes|required|string|max:3',
             'status' => 'sometimes|required|string|in:active,inactive',
             'features' => 'sometimes|nullable|array',
+            'features.auto_print_trigger' => 'sometimes|string|in:off,on_ready,on_served',
+            'features.wheel_require_whatsapp' => 'sometimes|boolean',
+            'features.wheel_reveal_code_after_save' => 'sometimes|boolean',
+            'features.wheel_activation_delay_hours' => 'sometimes|integer|in:0,2,12,24',
+            'features.loyalty_enabled' => 'sometimes|boolean',
+            'features.loyalty_target_visits' => 'sometimes|integer|min:2|max:50',
+            'features.loyalty_reward_type' => 'sometimes|string|in:percentage,fixed,free_item',
+            'features.loyalty_reward_value' => 'sometimes|numeric|min:0|max:1000000',
         ]);
 
         if (!empty($validated['extend_days'])) {
@@ -122,9 +130,10 @@ class RestaurantController extends ApiController
         }
 
         // Merge features with existing ones instead of replacing
-        if (isset($validated['features'])) {
+        if ($request->has('features')) {
             $existingFeatures = is_array($restaurant->features) ? $restaurant->features : [];
-            $validated['features'] = array_merge($existingFeatures, $validated['features']);
+            $featureUpdates = $request->input('features', []);
+            $validated['features'] = array_merge($existingFeatures, is_array($featureUpdates) ? $featureUpdates : []);
         }
 
         $restaurant->update($validated);

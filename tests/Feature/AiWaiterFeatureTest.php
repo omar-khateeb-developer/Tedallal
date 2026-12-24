@@ -26,6 +26,7 @@ class AiWaiterFeatureTest extends TestCase
     {
         $superAdmin = User::where('email', 'super@tedallal.test')->firstOrFail();
         $restaurant = Restaurant::firstOrFail();
+        $restaurant->update(['subscription_expires_at' => now()->addMonth(), 'status' => 'active']);
 
         // Initially disable
         $restaurant->features = ['ai_waiter' => false];
@@ -40,7 +41,7 @@ class AiWaiterFeatureTest extends TestCase
             ]);
 
         $response->assertOk();
-        $this->assertTrue($restaurant->fresh()->hasAiWaiterFeature());
+        $this->assertTrue((bool) $restaurant->fresh()->features['ai_waiter']);
 
         // Toggle off via SuperAdmin API
         $response = $this->actingAs($superAdmin)
@@ -49,7 +50,43 @@ class AiWaiterFeatureTest extends TestCase
             ]);
 
         $response->assertOk();
-        $this->assertFalse($restaurant->fresh()->hasAiWaiterFeature());
+        $this->assertFalse((bool) $restaurant->fresh()->features['ai_waiter']);
+    }
+
+    public function test_super_admin_can_update_restaurant_operating_settings_and_behavior(): void
+    {
+        $superAdmin = User::where('email', 'super@tedallal.test')->firstOrFail();
+        $restaurant = Restaurant::firstOrFail();
+        $restaurant->update(['subscription_expires_at' => now()->addMonth(), 'status' => 'active']);
+
+        $this->actingAs($superAdmin)
+            ->patchJson("/api/super-admin/restaurants/{$restaurant->id}", [
+                'name' => 'مقهى تجريبي',
+                'type' => 'prepaid',
+                'windows_count' => 2,
+                'phone' => '+963900000000',
+                'features' => [
+                    'offers' => true,
+                    'whatsapp_reminders' => true,
+                    'auto_print_trigger' => 'on_served',
+                    'wheel_require_whatsapp' => false,
+                    'wheel_activation_delay_hours' => 12,
+                    'loyalty_enabled' => true,
+                    'loyalty_target_visits' => 8,
+                ],
+            ])
+            ->assertOk();
+
+        $updated = $restaurant->fresh();
+        $this->assertSame('مقهى تجريبي', $updated->name);
+        $this->assertSame('prepaid', $updated->type);
+        $this->assertSame(2, $updated->windows_count);
+        $this->assertTrue((bool) $updated->features['offers']);
+        $this->assertSame('on_served', $updated->autoPrintTrigger());
+        $this->assertFalse($updated->shouldRequireWheelWhatsapp());
+        $this->assertSame(12, $updated->wheelActivationDelayHours());
+        $this->assertTrue((bool) $updated->features['loyalty_enabled']);
+        $this->assertSame(8, (int) $updated->features['loyalty_target_visits']);
     }
 
     public function test_ai_waiter_chat_returns_403_when_feature_is_disabled(): void

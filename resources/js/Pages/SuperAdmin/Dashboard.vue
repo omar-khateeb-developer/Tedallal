@@ -10,7 +10,7 @@ import SubscriptionManagerModal from '@/Components/SuperAdmin/SubscriptionManage
 import axios from 'axios';
 import { useToast } from '@/composables/useToast';
 
-const { askConfirm } = useToast();
+const { askConfirm, showToast } = useToast();
 
 const restaurants = ref<any[]>([]);
 const stats = ref({
@@ -347,6 +347,42 @@ const runningLifecycle = ref(false);
 const lifecycleFeedback = ref('');
 const selectedSubscriptionRestaurant = ref<any>(null);
 const showSubscriptionModal = ref(false);
+const showRestaurantSettings = ref(false);
+const savingRestaurantSettings = ref(false);
+const settingsRestaurant = ref<any>(null);
+const restaurantSettings = ref<any>({});
+const restaurantBehavior = ref<any>({});
+
+const openRestaurantSettings = (restaurant: any) => {
+    settingsRestaurant.value = restaurant;
+    restaurantSettings.value = {
+        name: restaurant.name || '', phone: restaurant.phone || '', address: restaurant.address || '',
+        currency: restaurant.currency || 'SYP', type: restaurant.type || 'postpaid',
+        windows_count: restaurant.windows_count || 1, plan: restaurant.plan || 'basic', status: restaurant.status || 'active',
+    };
+    restaurantBehavior.value = { ...(restaurant.features || {}) };
+    showRestaurantSettings.value = true;
+};
+
+const saveRestaurantSettings = async () => {
+    if (!settingsRestaurant.value) return;
+    savingRestaurantSettings.value = true;
+    try {
+        await axios.patch(`/api/super-admin/restaurants/${settingsRestaurant.value.id}`, {
+            ...restaurantSettings.value,
+            windows_count: restaurantSettings.value.type === 'prepaid' ? Number(restaurantSettings.value.windows_count) : 1,
+            features: restaurantBehavior.value,
+        });
+        showRestaurantSettings.value = false;
+        showToast('تم حفظ الإعدادات', 'حُدّثت إعدادات المطعم وميزاته بنجاح.', 'success');
+        await fetchRestaurants();
+    } catch (error: any) {
+        console.error('Failed to save restaurant settings', error?.response?.data);
+        showToast('تعذّر الحفظ', 'راجع القيم المدخلة وحاول مرة أخرى.', 'error');
+    } finally {
+        savingRestaurantSettings.value = false;
+    }
+};
 
 const fetchSubscriptionOverview = async () => {
     try {
@@ -1465,6 +1501,7 @@ onMounted(() => {
                                     </td>
                                     <td class="p-3 border" dir="ltr">{{ restaurant.phone }}</td>
                                     <td class="p-3 border text-center">
+                                        <button @click="openRestaurantSettings(restaurant)" class="mb-2 block w-full rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-amber-100">إعدادات المطعم</button>
                                         <button
                                             @click="toggleStatus(restaurant)"
                                             class="px-3 py-1 rounded text-sm transition"
@@ -1488,5 +1525,42 @@ onMounted(() => {
             @close="showSubscriptionModal = false"
             @updated="handleSubscriptionUpdated"
         />
+        <div v-if="showRestaurantSettings" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3" @click.self="showRestaurantSettings = false">
+            <section class="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-slate-50 shadow-2xl" dir="rtl" @keydown.esc="showRestaurantSettings = false">
+                <header class="sticky top-0 z-10 flex items-center justify-between border-b bg-white/95 px-5 py-4 backdrop-blur"><div><h2 class="text-xl font-black">إعدادات {{ settingsRestaurant?.name }}</h2><p class="text-sm text-slate-500">إدارة مركزية لهوية المطعم وتشغيله وميزاته.</p></div><button aria-label="إغلاق الإعدادات" class="rounded-lg px-3 py-1 text-xl hover:bg-slate-100" @click="showRestaurantSettings = false">×</button></header>
+                <div class="space-y-5 p-5">
+                <section class="rounded-xl border border-slate-200 bg-white p-4"><h3 class="mb-1 font-black">بيانات المطعم والتشغيل</h3><p class="mb-4 text-xs text-slate-500">تؤثر هذه الخيارات على تجربة الطلب والدفع داخل هذا المطعم.</p>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="text-sm">اسم المطعم<input v-model="restaurantSettings.name" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">رقم الهاتف<input v-model="restaurantSettings.phone" class="mt-1 w-full rounded-lg border-slate-300" dir="ltr"></label>
+                    <label class="text-sm sm:col-span-2">العنوان والتفاصيل<textarea v-model="restaurantSettings.address" rows="2" class="mt-1 w-full rounded-lg border-slate-300"></textarea></label>
+                    <label class="text-sm">العملة<input v-model="restaurantSettings.currency" maxlength="3" class="mt-1 w-full rounded-lg border-slate-300" dir="ltr"></label>
+                    <label class="text-sm">نوع التشغيل<select v-model="restaurantSettings.type" class="mt-1 w-full rounded-lg border-slate-300"><option value="postpaid">دفع لاحق</option><option value="prepaid">دفع مسبق</option><option value="mini_coffee">مقهى صغير</option></select></label>
+                    <label v-if="restaurantSettings.type === 'prepaid'" class="text-sm">عدد نوافذ التحضير<input v-model.number="restaurantSettings.windows_count" type="number" min="1" max="50" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">الباقة<select v-model="restaurantSettings.plan" class="mt-1 w-full rounded-lg border-slate-300"><option value="basic">أساسية</option><option value="pro">احترافية</option><option value="max">قصوى</option></select></label>
+                    <label class="text-sm">حالة المطعم<select v-model="restaurantSettings.status" class="mt-1 w-full rounded-lg border-slate-300"><option value="active">نشط</option><option value="inactive">موقوف</option></select></label>
+                </div>
+                </section>
+                <section class="rounded-xl border border-slate-200 bg-white p-4"><h3 class="mb-1 font-black">الميزات المتاحة</h3><p class="mb-4 text-xs text-slate-500">اختر الميزات التي تظهر وتعمل لهذا المطعم.</p>
+                <div class="grid gap-2 sm:grid-cols-3">
+                    <label v-for="item in [{key:'analytics',label:'التحليلات'},{key:'offers',label:'العروض وعجلة الحظ'},{key:'ai_waiter',label:'النادل الذكي'},{key:'whatsapp_reminders',label:'واتساب والولاء'},{key:'whatsapp_ai_reply',label:'ردود واتساب الذكية'},{key:'menu_engineering',label:'هندسة القائمة'},{key:'floor_plan',label:'مخطط الصالة'},{key:'table_sessions',label:'جلسات الطاولات'},{key:'customer_notes',label:'ملاحظات الزبائن'},{key:'activity_log',label:'سجل العمليات'}]" :key="item.key" class="flex items-center gap-2 rounded-lg border p-2 text-sm"><input v-model="restaurantBehavior[item.key]" type="checkbox" class="rounded text-amber-600"><span>{{ item.label }}</span></label>
+                </div>
+                </section>
+                <section class="rounded-xl border border-slate-200 bg-white p-4"><h3 class="mb-1 font-black">الطباعة والعروض والولاء</h3><p class="mb-4 text-xs text-slate-500">اضبط توقيت الطباعة وشروط استلام الجوائز ومكافآت الزيارات.</p>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="text-sm">الطباعة التلقائية<select v-model="restaurantBehavior.auto_print_trigger" class="mt-1 w-full rounded-lg border-slate-300"><option value="off">إيقاف</option><option value="on_ready">عند جاهزية الطلب</option><option value="on_served">عند تسليم الطلب</option></select></label>
+                    <label class="text-sm">تأخير تفعيل كود العجلة (ساعة)<select v-model.number="restaurantBehavior.wheel_activation_delay_hours" class="mt-1 w-full rounded-lg border-slate-300"><option :value="0">فوري</option><option :value="2">ساعتان</option><option :value="12">12 ساعة</option><option :value="24">24 ساعة</option></select></label>
+                    <label class="flex items-center gap-2 text-sm"><input v-model="restaurantBehavior.wheel_require_whatsapp" type="checkbox" class="rounded text-amber-600">اشتراط رقم واتساب لاستلام الجائزة</label>
+                    <label class="flex items-center gap-2 text-sm"><input v-model="restaurantBehavior.wheel_reveal_code_after_save" type="checkbox" class="rounded text-amber-600">إظهار الكود بعد حفظ بيانات الزبون</label>
+                    <label class="flex items-center gap-2 text-sm"><input v-model="restaurantBehavior.loyalty_enabled" type="checkbox" class="rounded text-amber-600">تفعيل مكافآت الولاء</label>
+                    <label class="text-sm">عدد الزيارات للمكافأة<input v-model.number="restaurantBehavior.loyalty_target_visits" type="number" min="2" max="50" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">نوع مكافأة الولاء<select v-model="restaurantBehavior.loyalty_reward_type" class="mt-1 w-full rounded-lg border-slate-300"><option value="percentage">نسبة خصم</option><option value="fixed">خصم ثابت</option><option value="free_item">صنف مجاني</option></select></label>
+                    <label class="text-sm">قيمة المكافأة<input v-model.number="restaurantBehavior.loyalty_reward_value" type="number" min="0" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                </div>
+                </section>
+                </div>
+                <footer class="sticky bottom-0 flex justify-end gap-2 border-t bg-white/95 px-5 py-3 backdrop-blur"><button class="rounded-lg border px-4 py-2" @click="showRestaurantSettings = false">إلغاء</button><button class="rounded-lg bg-amber-600 px-5 py-2 font-bold text-white shadow-sm disabled:opacity-50" :disabled="savingRestaurantSettings" @click="saveRestaurantSettings">{{ savingRestaurantSettings ? 'جارٍ الحفظ…' : 'حفظ الإعدادات' }}</button></footer>
+            </section>
+        </div>
     </AuthenticatedLayout>
 </template>
