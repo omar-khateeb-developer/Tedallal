@@ -443,7 +443,7 @@ class CustomerCrmAndWhatsAppValidationTest extends TestCase
         // Mark restaurant whatsapp connected
         $this->restaurant->update([
             'whatsapp_status' => 'connected',
-            'whatsapp_phone' => '963934567890',
+            'whatsapp_phone' => '963911122233',
             'whatsapp_connected_at' => now(),
         ]);
 
@@ -482,6 +482,11 @@ class CustomerCrmAndWhatsAppValidationTest extends TestCase
                 'success' => true,
                 'auto_sent' => true,
             ]);
+
+        $this->assertStringStartsWith(
+            'https://wa.me/' . $this->crmService->toWhatsAppDigits('0934567890') . '?text=',
+            $response->json('whatsapp_url')
+        );
 
         // Customer created in DB
         $customer = RestaurantCustomer::where('restaurant_id', $this->restaurant->id)

@@ -110,13 +110,11 @@ class WheelController extends Controller
                     . "📅 صالح لغاية تاريخ: " . ($claimedVoucher['expires_at'] ?? 'مفتوح') . "\n"
                     . $capLine
                     . "\n✨ نتطلع لخدمتكم دائماً!";
-                $restaurantTargetPhone = $restaurant->whatsapp_phone ?: $restaurant->phone;
-                $targetPhone = $restaurantTargetPhone ?: $wheelToken->customer->phone;
                 $claimedCustomer = [
                     'name' => $wheelToken->customer->name,
                     'phone' => $wheelToken->customer->phone,
                     'visits_count' => (int) $wheelToken->customer->visits_count,
-                    'whatsapp_url' => 'https://wa.me/' . $crmService->toWhatsAppDigits($targetPhone) . '?text=' . rawurlencode($waMessage),
+                    'whatsapp_url' => 'https://wa.me/' . $crmService->toWhatsAppDigits($wheelToken->customer->phone) . '?text=' . rawurlencode($waMessage),
                 ];
             }
         }
