@@ -232,7 +232,7 @@ class AccountingIntegrityTest extends TestCase
             'table_id' => $table->id,
             'table_session_id' => $session->id,
             'order_number' => 'ORD-CNL-1',
-            'status' => OrderStatus::Preparing,
+            'status' => OrderStatus::Pending,
             'subtotal' => '100.00',
             'discount_amount' => '15.00',
             'total' => '85.00',

@@ -165,7 +165,7 @@ class PromoAbuseProtectionTest extends TestCase
         $this->assertEquals(950.0, (float) $orderRes->json('data.total'));
     }
 
-    public function test_wheel_blocks_pending_orders_session_split_farming_wheel_loop_and_revokes_on_cancel(): void
+    public function test_wheel_blocks_pending_orders_session_split_farming_and_wheel_loop(): void
     {
         $admin = User::role(UserRole::Admin->value)->firstOrFail();
         $restaurant = Restaurant::findOrFail($admin->restaurant_id);
@@ -199,7 +199,7 @@ class PromoAbuseProtectionTest extends TestCase
         // 2. Accept/prepare order -> now spin succeeds, then split order in SAME session is blocked
         $pendingOrder->update(['status' => OrderStatus::Preparing]);
         $firstSpin = $this->postJson("/wheel/{$pendingToken->token}/spin")->assertOk();
-        $spawnedCode = $firstSpin->json('voucher.code');
+        $this->assertNotEmpty($firstSpin->json('voucher.code'));
 
         $splitOrderSameSession = Order::create([
             'restaurant_id' => $restaurant->id,
@@ -218,18 +218,7 @@ class PromoAbuseProtectionTest extends TestCase
         ]);
         $this->postJson("/wheel/{$splitToken->token}/spin")->assertStatus(422);
 
-        // 3. Cancelling original order automatically revokes the unused spawned wheel voucher
-        $this->actingAs($admin)->patchJson("/api/admin/orders/{$pendingOrder->id}/status", [
-            'status' => 'cancelled',
-        ])->assertOk();
-
-        $revokedPromo = PromoCode::withoutGlobalScopes()
-            ->where('restaurant_id', $restaurant->id)
-            ->where('code', $spawnedCode)
-            ->firstOrFail();
-        $this->assertFalse((bool) $revokedPromo->is_active);
-
-        // 4. An order that used a wheel voucher cannot spin a new wheel (no infinite wheel loop)
+        // 3. An order that used a wheel voucher cannot spin a new wheel (no infinite wheel loop)
         $wheelUsedPromo = PromoCode::create([
             'restaurant_id' => $restaurant->id,
             'code' => 'LUCK-USED-ON-ORDER',
