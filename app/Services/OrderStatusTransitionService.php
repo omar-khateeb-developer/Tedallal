@@ -34,7 +34,7 @@ final class OrderStatusTransitionService
 
             // تقييد صلاحيات المحاسب (الكاشير): الكاشير يستلم المبلغ لنقل الطلب للمطبخ (Accepted)، ويسلّم الطلبات الجاهزة للزبائن (Served)
             if ($actor->isCashier() && ! $actor->isAdmin()) {
-                if (! in_array($target, [OrderStatus::Accepted, OrderStatus::Served], true)) {
+                if (! in_array($target, [OrderStatus::Accepted, OrderStatus::Served, OrderStatus::Cancelled], true)) {
                     throw ValidationException::withMessages([
                         'status' => ['دور المحاسب يقتصر على تأكيد استلام المبلغ وتسليم الطلبات الجاهزة للزبائن.'],
                     ]);
@@ -95,6 +95,23 @@ final class OrderStatusTransitionService
                         'operational_stage' => 'preparing',
                         'stage_updated_at' => now(),
                         'session_started_at' => $order->table->session_started_at ?? now(),
+                    ]);
+                } elseif ($target === OrderStatus::Cancelled) {
+                    $otherActiveOrders = $order->tableSession?->orders()
+                        ->where('id', '!=', $order->id)
+                        ->whereNotIn('status', [OrderStatus::Served, OrderStatus::Cancelled])
+                        ->get(['status']) ?? collect();
+                    $hasKitchenOrders = $otherActiveOrders->contains(fn (Order $activeOrder): bool => in_array(
+                        $activeOrder->status,
+                        [OrderStatus::Accepted, OrderStatus::Preparing, OrderStatus::Ready],
+                        true,
+                    ));
+
+                    $order->table->update([
+                        'operational_stage' => $hasKitchenOrders
+                            ? 'preparing'
+                            : ($order->tableSession?->isActive() ? 'seated' : 'available'),
+                        'stage_updated_at' => now(),
                     ]);
                 }
             }

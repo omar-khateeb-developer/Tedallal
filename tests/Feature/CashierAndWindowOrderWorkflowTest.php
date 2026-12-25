@@ -77,11 +77,6 @@ class CashierAndWindowOrderWorkflowTest extends TestCase
 
         // 4.1 الكاشير لا يمكنه إلغاء الطلب (دوره يقتصر على تأكيد الدفع فقط)
         Sanctum::actingAs($cashier);
-        $cashierCancelPending = $this->patchJson("/api/admin/orders/{$order->id}/status", [
-            'status' => OrderStatus::Cancelled->value,
-        ]);
-        $cashierCancelPending->assertStatus(422);
-
         // 5. الكاشير يؤكد استلام المبلغ (Pending -> Accepted)
         Sanctum::actingAs($cashier);
         $cashierConfirm = $this->patchJson("/api/admin/orders/{$order->id}/status", [
@@ -135,6 +130,50 @@ class CashierAndWindowOrderWorkflowTest extends TestCase
         $served->assertOk();
         $order->refresh();
         $this->assertSame(OrderStatus::Served, $order->status);
+    }
+
+    public function test_cashier_can_cancel_pending_and_accepted_orders_but_not_preparing_orders(): void
+    {
+        $restaurant = Restaurant::factory()->create(['type' => 'prepaid']);
+        $table = RestaurantTable::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'operational_stage' => 'preparing',
+        ]);
+        $session = app(TableSessionService::class)->resolveOrCreate($table);
+        $cashier = User::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'status' => UserStatus::Active,
+        ]);
+        $cashier->assignRole(UserRole::Cashier->value);
+
+        $orders = collect([
+            ['number' => 'ORD-CANCEL-PENDING', 'status' => OrderStatus::Pending, 'paid_at' => null],
+            ['number' => 'ORD-CANCEL-ACCEPTED', 'status' => OrderStatus::Accepted, 'paid_at' => now()],
+            ['number' => 'ORD-CANCEL-PREPARING', 'status' => OrderStatus::Preparing, 'paid_at' => now()],
+        ])->map(fn (array $attributes, int $index) => Order::create([
+            'restaurant_id' => $restaurant->id,
+            'table_id' => $table->id,
+            'table_session_id' => $session->id,
+            'order_number' => $attributes['number'],
+            'status' => $attributes['status'],
+            'service_type' => 'dine_in',
+            'subtotal' => 20 + $index,
+            'total' => 20 + $index,
+            'paid_at' => $attributes['paid_at'],
+        ]));
+
+        Sanctum::actingAs($cashier);
+
+        foreach ($orders->take(2) as $order) {
+            $this->patchJson("/api/admin/orders/{$order->id}/status", [
+                'status' => OrderStatus::Cancelled->value,
+            ])->assertOk()->assertJsonPath('data.status', OrderStatus::Cancelled->value);
+            $this->assertNotNull($order->fresh()->cancelled_at);
+        }
+
+        $this->patchJson("/api/admin/orders/{$orders[2]->id}/status", [
+            'status' => OrderStatus::Cancelled->value,
+        ])->assertStatus(422);
     }
 
     public function test_admin_orders_index_returns_all_orders_without_pagination_and_filters_by_status(): void

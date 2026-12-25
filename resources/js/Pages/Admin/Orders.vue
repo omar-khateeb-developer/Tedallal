@@ -123,7 +123,7 @@ const pendingCashierOrdersCount = computed(() =>
     orders.value.filter(o => o.status === 'pending' && !o.paid_at).length
 );
 
-const { showToast } = useToast();
+const { showToast, askConfirm } = useToast();
 
 function playSound() {
     soundAlerts.playCashierAlert();
@@ -353,6 +353,10 @@ async function updateStatus(order: Order, status: string, pickupWindow?: number 
             orders.value[index] = data.data ?? { ...order, status, pickup_window: payload.pickup_window };
         }
 
+        if (status === 'cancelled') {
+            showToast('تم إلغاء الطلب', `تم إلغاء الطلب #${order.order_number}`, 'success');
+        }
+
         // تشغيل الطباعة التلقائية حسب توقيت المطعم المحدد (عند الجاهزية أو عند التسليم)
         maybeAutoPrint(order.id, status, prevStatus);
     } catch (error: any) {
@@ -361,6 +365,25 @@ async function updateStatus(order: Order, status: string, pickupWindow?: number 
     } finally {
         updatingIds.value.delete(order.id);
     }
+}
+
+function canCancelOrder(order: Order): boolean {
+    return ['pending', 'accepted'].includes(order.status)
+        || (isAdminUser.value && order.status === 'preparing');
+}
+
+async function cancelOrder(order: Order) {
+    const paidNotice = order.paid_at
+        ? '\nالطلب مدفوع. الإلغاء لا يعيد المبلغ تلقائياً؛ عالج رد المبلغ وفق سياسة المطعم.'
+        : '';
+    const confirmed = await askConfirm({
+        title: 'تأكيد إلغاء الطلب',
+        message: `هل تريد إلغاء الطلب #${order.order_number}؟${paidNotice}`,
+        confirmText: 'إلغاء الطلب',
+        danger: true,
+    });
+
+    if (confirmed) await updateStatus(order, 'cancelled');
 }
 
 
@@ -757,6 +780,18 @@ useRestaurantOrders(restaurantId.value, {
                             </span>
 
                             <!-- معاينة الفاتورة الحرارية 80mm -->
+                            <button
+                                v-if="canCancelOrder(order)"
+                                @click="cancelOrder(order)"
+                                type="button"
+                                :disabled="updatingIds.has(order.id)"
+                                class="rounded-lg bg-red-50 hover:bg-red-100 disabled:opacity-50 dark:bg-red-950/50 dark:hover:bg-red-900/60 text-red-700 dark:text-red-300 px-2.5 py-2 text-xs font-bold border border-red-200 dark:border-red-800/60 transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                                :aria-label="`إلغاء الطلب ${order.order_number}`"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12" /></svg>
+                                <span>إلغاء</span>
+                            </button>
+
                             <button
                                 @click="openReceiptModal(order)"
                                 type="button"
