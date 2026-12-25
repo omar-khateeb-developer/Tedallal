@@ -132,7 +132,7 @@ class CashierAndWindowOrderWorkflowTest extends TestCase
         $this->assertSame(OrderStatus::Served, $order->status);
     }
 
-    public function test_cashier_can_cancel_pending_and_accepted_orders_but_not_preparing_orders(): void
+    public function test_only_unpaid_pending_orders_can_be_cancelled(): void
     {
         $restaurant = Restaurant::factory()->create(['type' => 'prepaid']);
         $table = RestaurantTable::factory()->create([
@@ -148,6 +148,7 @@ class CashierAndWindowOrderWorkflowTest extends TestCase
 
         $orders = collect([
             ['number' => 'ORD-CANCEL-PENDING', 'status' => OrderStatus::Pending, 'paid_at' => null],
+            ['number' => 'ORD-CANCEL-PAID-PENDING', 'status' => OrderStatus::Pending, 'paid_at' => now()],
             ['number' => 'ORD-CANCEL-ACCEPTED', 'status' => OrderStatus::Accepted, 'paid_at' => now()],
             ['number' => 'ORD-CANCEL-PREPARING', 'status' => OrderStatus::Preparing, 'paid_at' => now()],
         ])->map(fn (array $attributes, int $index) => Order::create([
@@ -164,12 +165,23 @@ class CashierAndWindowOrderWorkflowTest extends TestCase
 
         Sanctum::actingAs($cashier);
 
-        foreach ($orders->take(2) as $order) {
+        $this->patchJson("/api/admin/orders/{$orders[0]->id}/status", [
+            'status' => OrderStatus::Cancelled->value,
+        ])->assertOk()->assertJsonPath('data.status', OrderStatus::Cancelled->value);
+        $this->assertNotNull($orders[0]->fresh()->cancelled_at);
+
+        foreach ($orders->slice(1) as $order) {
             $this->patchJson("/api/admin/orders/{$order->id}/status", [
                 'status' => OrderStatus::Cancelled->value,
-            ])->assertOk()->assertJsonPath('data.status', OrderStatus::Cancelled->value);
-            $this->assertNotNull($order->fresh()->cancelled_at);
+            ])->assertStatus(422);
         }
+
+        $admin = User::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'status' => UserStatus::Active,
+        ]);
+        $admin->assignRole(UserRole::Admin->value);
+        Sanctum::actingAs($admin);
 
         $this->patchJson("/api/admin/orders/{$orders[2]->id}/status", [
             'status' => OrderStatus::Cancelled->value,

@@ -33,18 +33,18 @@ final class OrderStatusTransitionService
             }
 
             // تقييد صلاحيات المحاسب (الكاشير): الكاشير يستلم المبلغ لنقل الطلب للمطبخ (Accepted)، ويسلّم الطلبات الجاهزة للزبائن (Served)
+            if ($target === OrderStatus::Cancelled && ($current !== OrderStatus::Pending || $order->paid_at !== null)) {
+                throw ValidationException::withMessages([
+                    'status' => ['يمكن إلغاء الطلب فقط قبل الدفع وقبل إرساله إلى المطبخ.'],
+                ]);
+            }
+
             if ($actor->isCashier() && ! $actor->isAdmin()) {
                 if (! in_array($target, [OrderStatus::Accepted, OrderStatus::Served, OrderStatus::Cancelled], true)) {
                     throw ValidationException::withMessages([
                         'status' => ['دور المحاسب يقتصر على تأكيد استلام المبلغ وتسليم الطلبات الجاهزة للزبائن.'],
                     ]);
                 }
-            }
-
-            if ($target === OrderStatus::Cancelled && $current === OrderStatus::Preparing && ! $actor->isAdmin()) {
-                throw ValidationException::withMessages([
-                    'status' => ['فقط المدير يمكنه إلغاء الطلب أثناء التحضير.'],
-                ]);
             }
 
             $updateData = ['status' => $target];

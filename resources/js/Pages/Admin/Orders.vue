@@ -368,17 +368,13 @@ async function updateStatus(order: Order, status: string, pickupWindow?: number 
 }
 
 function canCancelOrder(order: Order): boolean {
-    return ['pending', 'accepted'].includes(order.status)
-        || (isAdminUser.value && order.status === 'preparing');
+    return order.status === 'pending' && !order.paid_at;
 }
 
 async function cancelOrder(order: Order) {
-    const paidNotice = order.paid_at
-        ? '\nالطلب مدفوع. الإلغاء لا يعيد المبلغ تلقائياً؛ عالج رد المبلغ وفق سياسة المطعم.'
-        : '';
     const confirmed = await askConfirm({
         title: 'تأكيد إلغاء الطلب',
-        message: `هل تريد إلغاء الطلب #${order.order_number}؟${paidNotice}`,
+        message: `هل تريد إلغاء الطلب #${order.order_number}؟ يمكن إلغاؤه قبل الدفع فقط وقبل إرساله إلى المطبخ.`,
         confirmText: 'إلغاء الطلب',
         danger: true,
     });
