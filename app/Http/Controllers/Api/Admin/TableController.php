@@ -6,6 +6,8 @@ use App\Events\TableUpdated;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\RestaurantTableResource;
 use App\Models\RestaurantTable;
+use App\Services\ActivityLogger;
+use App\Services\MiniCoffeeSessionFeeService;
 use App\Services\QrCodeService;
 use App\Services\RestaurantContext;
 use App\Services\TokenGenerator;
@@ -13,6 +15,7 @@ use App\Http\Requests\StoreTableRequest;
 use App\Http\Requests\UpdateTableRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class TableController extends ApiController
 {
@@ -176,7 +179,7 @@ class TableController extends ApiController
         ]);
     }
 
-    public function closeActiveSession(Request $request, RestaurantTable $table, \\App\\Services\\MiniCoffeeSessionFeeService $feeService)
+    public function closeActiveSession(Request $request, RestaurantTable $table, MiniCoffeeSessionFeeService $feeService)
     {
         $this->authorizeTable($table);
 
@@ -191,7 +194,7 @@ class TableController extends ApiController
                 'payment_confirmed' => ['sometimes', 'boolean'],
             ]);
 
-            return \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($table, $request, $validated, $feeService) {
+            return DB::transaction(function () use ($table, $request, $validated, $feeService) {
                 $lockedTable = RestaurantTable::query()->whereKey($table->id)->lockForUpdate()->firstOrFail();
                 $session = $lockedTable->sessions()->where('status', 'active')->lockForUpdate()->latest('started_at')->first();
 
@@ -236,7 +239,7 @@ class TableController extends ApiController
                     'current_guest_name' => null,
                 ]);
                 TableUpdated::dispatchSafe($lockedTable);
-                \\App\\Services\\ActivityLogger::log('close_mini_coffee_session', "تم إغلاق جلسة مقهى صغير للطاولة: {$lockedTable->name}");
+                ActivityLogger::log('close_mini_coffee_session', "تم إغلاق جلسة مقهى صغير للطاولة: {$lockedTable->name}");
 
                 return $this->success([
                     'message' => 'تم إنهاء الجلسة وإعداد الفاتورة النهائية.',
@@ -281,17 +284,21 @@ class TableController extends ApiController
             return $this->error('عدد الكراسي المشغولة يتجاوز سعة الطاولة.', 422);
         }
 
-        $session = $table->sessions()->where('status', 'active')->lockForUpdate()->first();
-        if (! $session) {
-            return $this->error('لا توجد جلسة نشطة لهذه الطاولة.', 404);
-        }
+        return DB::transaction(function () use ($table, $occupiedSeats) {
+            $lockedTable = RestaurantTable::query()->whereKey($table->id)->lockForUpdate()->firstOrFail();
+            $session = $lockedTable->sessions()->where('status', 'active')->lockForUpdate()->latest('started_at')->first();
+            if (! $session) {
+                return $this->error('لا توجد جلسة نشطة لهذه الطاولة.', 404);
+            }
 
-        $session->update(['occupied_seats' => $occupiedSeats]);
+            $session->update(['occupied_seats' => $occupiedSeats]);
+            TableUpdated::dispatchSafe($lockedTable);
 
-        return $this->success([
-            'occupied_seats' => $session->occupied_seats,
-            'table' => new RestaurantTableResource($table->fresh()),
-        ]);
+            return $this->success([
+                'occupied_seats' => $session->occupied_seats,
+                'table' => new RestaurantTableResource($lockedTable->fresh()),
+            ]);
+        });
     }
 
     public function updateStage(Request $request, RestaurantTable $table)

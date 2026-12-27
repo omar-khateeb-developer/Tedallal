@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Enums\\SessionStatus;
-use App\\Models\\Restaurant;
-use App\\Models\\TableSession;
-use App\\Support\\MoneyCalculator;
-use Brick\\Math\\BigDecimal;
-use Brick\\Math\\RoundingMode;
+use App\Enums\SessionStatus;
+use App\Models\Restaurant;
+use App\Models\TableSession;
+use App\Support\MoneyCalculator;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 
 final class MiniCoffeeSessionFeeService
 {

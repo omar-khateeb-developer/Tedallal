@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RestaurantPlan;
 use App\Enums\RestaurantStatus;
+use App\Support\MoneyCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -145,8 +146,8 @@ class Restaurant extends Model
         $endMethod = $features['mini_coffee_session_end_method'] ?? 'cashier_close';
 
         return [
-            'seat_fee' => \\App\\Support\\MoneyCalculator::normalize(isset($features['mini_coffee_seat_fee']) ? (string) $features['mini_coffee_seat_fee'] : '0'),
-            'hourly_fee' => \\App\\Support\\MoneyCalculator::normalize(isset($features['mini_coffee_hourly_fee']) ? (string) $features['mini_coffee_hourly_fee'] : '0'),
+            'seat_fee' => MoneyCalculator::normalize(isset($features['mini_coffee_seat_fee']) ? (string) $features['mini_coffee_seat_fee'] : '0'),
+            'hourly_fee' => MoneyCalculator::normalize(isset($features['mini_coffee_hourly_fee']) ? (string) $features['mini_coffee_hourly_fee'] : '0'),
             'session_end_method' => in_array($endMethod, ['final_payment', 'cashier_close'], true) ? $endMethod : 'cashier_close',
         ];
     }
