@@ -17,10 +17,15 @@ interface MenuItem {
     id: number;
     name: string;
     description: string | null;
+    flavors?: string[] | null;
     price: string;
     compare_at_price?: string | null;
     image: string | null;
     category_name?: string;
+}
+
+function hasFlavors(item: MenuItem): boolean {
+    return Array.isArray(item.flavors) && item.flavors.length > 0;
 }
 
 interface Category {
@@ -173,7 +178,7 @@ const errorMessage = ref('');
 const searchQuery = ref('');
 
 // خريطة لتتبع الأصناف المضافة في السلة وكمياتها لعرضها مباشرة على البطاقة
-const cartItemsByMenuItemId = ref<Record<number, { id: number; quantity: number; note: string | null }>>({});
+const cartItemsByMenuItemId = ref<Record<number, { id: number; quantity: number; note: string | null; linesCount: number }>>({});
 const updatingItemIds = ref<Set<number>>(new Set());
 
 // حالات التأثيرات الحركية والتنبيه العائم السلس
@@ -291,13 +296,20 @@ async function refreshCartSummary() {
         cartCount.value = data.data?.count ?? 0;
         cartSubtotal.value = data.data?.subtotal ?? '0.00';
 
-        const map: Record<number, { id: number; quantity: number; note: string | null }> = {};
+        const map: Record<number, { id: number; quantity: number; note: string | null; linesCount: number }> = {};
         (data.data?.items ?? []).forEach((ci: any) => {
-            map[ci.menu_item_id] = {
-                id: ci.id,
-                quantity: ci.quantity,
-                note: ci.note,
-            };
+            const existing = map[ci.menu_item_id];
+            if (existing) {
+                existing.quantity += ci.quantity;
+                existing.linesCount += 1;
+            } else {
+                map[ci.menu_item_id] = {
+                    id: ci.id,
+                    quantity: ci.quantity,
+                    note: ci.note,
+                    linesCount: 1,
+                };
+            }
         });
         cartItemsByMenuItemId.value = map;
         cartDrawerRef.value?.load();
@@ -330,7 +342,7 @@ function openAddModal(item: MenuItem) {
 }
 
 // تأكيد الإضافة من نافذة تفاصيل الصنف والملاحظات
-async function confirmAdd(payload: { quantity: number; note: string | null }) {
+async function confirmAdd(payload: { quantity: number; note: string | null; selected_flavor: string | null }) {
     if (!selectedItem.value) return;
     const item = selectedItem.value;
     adding.value = true;
@@ -340,10 +352,11 @@ async function confirmAdd(payload: { quantity: number; note: string | null }) {
             menu_item_id: item.id,
             quantity: payload.quantity,
             note: payload.note,
+            selected_flavor: payload.selected_flavor,
         });
         selectedItem.value = null;
         await refreshCartSummary();
-        showAddFeedback(item.name);
+        showAddFeedback(payload.selected_flavor ? `${item.name} (${payload.selected_flavor})` : item.name);
         triggerHaptic('success');
         // تجربة مستخدم عصرية: نبقي السلة عائمة دون حجب الشاشة بالنافذة الكبيرة
     } catch (e: any) {
@@ -359,6 +372,10 @@ async function confirmAdd(payload: { quantity: number; note: string | null }) {
 
 // إضافة سريعة بلمسة واحدة من بطاقة الصنف
 async function quickAdd(item: MenuItem) {
+    if (hasFlavors(item)) {
+        openAddModal(item);
+        return;
+    }
     if (updatingItemIds.value.has(item.id)) return;
     updatingItemIds.value.add(item.id);
     errorMessage.value = '';
@@ -383,6 +400,10 @@ async function quickAdd(item: MenuItem) {
 
 // زيادة سريعة للكمية
 async function quickIncrement(item: MenuItem) {
+    if (hasFlavors(item)) {
+        openAddModal(item);
+        return;
+    }
     const existing = cartItemsByMenuItemId.value[item.id];
     if (!existing) {
         return quickAdd(item);
@@ -413,6 +434,10 @@ async function quickIncrement(item: MenuItem) {
 async function quickDecrement(item: MenuItem) {
     const existing = cartItemsByMenuItemId.value[item.id];
     if (!existing) return;
+    if (hasFlavors(item) && existing.linesCount > 1) {
+        openCartDrawer();
+        return;
+    }
     if (updatingItemIds.value.has(item.id)) return;
     updatingItemIds.value.add(item.id);
     errorMessage.value = '';
@@ -1153,6 +1178,12 @@ onUnmounted(() => {
                             <p v-if="item.description" class="mt-1 text-xs text-stone-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
                                 {{ item.description }}
                             </p>
+                            <span
+                                v-if="hasFlavors(item)"
+                                class="mt-1.5 inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300"
+                            >
+                                اختر النكهة ({{ item.flavors!.length }})
+                            </span>
                         </div>
 
                         <div class="flex items-center justify-between mt-3 pt-2 border-t border-stone-100 dark:border-slate-800/60 gap-2">
@@ -1276,6 +1307,12 @@ onUnmounted(() => {
                             <p v-if="item.description" class="mt-1 text-xs text-stone-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                                 {{ item.description }}
                             </p>
+                            <span
+                                v-if="hasFlavors(item)"
+                                class="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300"
+                            >
+                                اختر النكهة ({{ item.flavors!.length }})
+                            </span>
                         </div>
 
                         <div class="flex items-center justify-between mt-2 pt-1 border-t border-stone-50 dark:border-slate-800/60 gap-2">

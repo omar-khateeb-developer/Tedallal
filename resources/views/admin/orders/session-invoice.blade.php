@@ -22,7 +22,7 @@
             <div class="row" style="font-weight:700"><span>طلب #{{ $order->order_number }}</span><span>{{ $order->paid_at ? 'مدفوع' : 'مستحق' }}</span></div>
             @foreach($order->items as $item)
                 <div class="item">
-                    <div class="item-name">{{ $item->item_name_snapshot }}</div>
+                    <div class="item-name">{{ $item->item_name_snapshot }}@if($item->selected_flavor) ({{ $item->selected_flavor }})@endif</div>
                     <div class="item-meta"><span>{{ $item->quantity }} × {{ $money($item->unit_price) }}</span><span>{{ $money($item->subtotal) }} {{ $currency }}</span></div>
                 </div>
             @endforeach

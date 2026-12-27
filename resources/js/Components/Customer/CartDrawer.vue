@@ -6,6 +6,7 @@ import { formatAmount, normalizeCurrency, subtractMoney } from '@/utils/money';
 
 export interface CartLine {
     id: number;
+    selected_flavor?: string | null;
     quantity: number;
     note: string | null;
     menu_item: { name: string; price: string };
@@ -253,6 +254,12 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex-1 min-w-0">
                                 <h3 class="font-bold text-stone-900 dark:text-white text-sm truncate">{{ item.menu_item.name }}</h3>
+                                <span
+                                    v-if="item.selected_flavor"
+                                    class="mt-1 inline-flex items-center rounded-full bg-amber-100/80 dark:bg-amber-950/60 border border-amber-300/60 dark:border-amber-700/50 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-300"
+                                >
+                                    النكهة: {{ item.selected_flavor }}
+                                </span>
                                 <p class="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5">
                                     {{ formatPriceValue(item.menu_item.price) }} {{ displayCurrency }}
                                 </p>

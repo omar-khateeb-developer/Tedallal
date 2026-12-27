@@ -46,7 +46,7 @@ function playAlertSound() {
 function showBrowserNotification(order: Order) {
     if (Notification.permission !== 'granted') return;
 
-    const itemsSummary = order.items?.map(i => `${i.quantity}x ${i.item_name_snapshot}`).join('، ') ?? '';
+    const itemsSummary = order.items?.map(i => `${i.quantity}x ${i.item_name_snapshot}${i.selected_flavor ? ` (${i.selected_flavor})` : ''}`).join('، ') ?? '';
     const noteText = order.customer_note ? `\n📝 ملاحظة الزبون: ${order.customer_note}` : '';
 
     const notification = new Notification('🔔 طلب جديد وصل المطبخ!', {
@@ -74,6 +74,7 @@ function alertNewOrder(order: Order) {
 interface OrderItem {
     id: number;
     item_name_snapshot: string;
+    selected_flavor?: string | null;
     quantity: number;
     unit_price: string;
     subtotal: string;
@@ -612,9 +613,10 @@ useRestaurantOrders(restaurantId.value, {
                                         <div v-show="expandedOrderIds.has(order.id)" class="mt-2 space-y-1.5 px-1">
                                             <div v-for="item in order.items" :key="item.id" class="text-sm py-1.5 border-b border-dashed border-stone-200 dark:border-slate-800 last:border-0">
                                                 <div class="flex justify-between items-center">
-                                                    <div class="flex items-center gap-2">
+                                                    <div class="flex items-center gap-2 flex-wrap">
                                                         <span class="font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200/40 dark:border-emerald-800/40">{{ item.quantity }}x</span>
                                                         <span class="font-medium text-stone-800 dark:text-stone-200">{{ item.item_name_snapshot }}</span>
+                                                        <span v-if="item.selected_flavor" class="rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/60">{{ item.selected_flavor }}</span>
                                                     </div>
                                                 </div>
                                                 <!-- ملاحظة خاصة بالصنف -->

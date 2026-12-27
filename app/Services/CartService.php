@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CartService
 {
-    public function addItem(TableSession $session, MenuItem $menuItem, int $quantity = 1, ?string $note = null): CartItem
+    public function addItem(TableSession $session, MenuItem $menuItem, int $quantity = 1, ?string $note = null, ?string $selectedFlavor = null): CartItem
     {
         $this->assertSessionActive($session);
         $this->assertItemOrderable($menuItem);
@@ -23,11 +23,41 @@ final class CartService
             ]);
         }
 
-        return DB::transaction(function () use ($session, $menuItem, $quantity, $note) {
-            $cartItem = CartItem::query()->firstOrNew([
-                'table_session_id' => $session->id,
-                'menu_item_id' => $menuItem->id,
-            ]);
+        $flavor = $selectedFlavor !== null ? trim($selectedFlavor) : null;
+        if ($flavor === '') {
+            $flavor = null;
+        }
+
+        $availableFlavors = $menuItem->normalizedFlavors();
+        if ($availableFlavors !== []) {
+            if ($flavor === null || ! in_array($flavor, $availableFlavors, true)) {
+                throw ValidationException::withMessages([
+                    'selected_flavor' => ['يرجى اختيار نكهة واحدة متاحة لهذا الصنف.'],
+                ]);
+            }
+        } else {
+            $flavor = null;
+        }
+
+        return DB::transaction(function () use ($session, $menuItem, $quantity, $note, $flavor) {
+            $query = CartItem::query()
+                ->where('table_session_id', $session->id)
+                ->where('menu_item_id', $menuItem->id);
+
+            if ($flavor === null) {
+                $query->whereNull('selected_flavor');
+            } else {
+                $query->where('selected_flavor', $flavor);
+            }
+
+            $cartItem = $query->lockForUpdate()->first();
+            if (! $cartItem) {
+                $cartItem = new CartItem([
+                    'table_session_id' => $session->id,
+                    'menu_item_id' => $menuItem->id,
+                    'selected_flavor' => $flavor,
+                ]);
+            }
 
             $cartItem->quantity = min(99, ($cartItem->exists ? $cartItem->quantity : 0) + $quantity);
             $cartItem->note = $note ?? $cartItem->note;

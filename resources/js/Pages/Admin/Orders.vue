@@ -16,6 +16,7 @@ import axios from 'axios';
 interface OrderItem {
     id: number;
     item_name_snapshot: string;
+    selected_flavor?: string | null;
     unit_price?: string;
     quantity: number;
     subtotal: string;
@@ -218,7 +219,7 @@ function shareOnWhatsApp(order: Order) {
     const restName = (page.props.auth as any)?.restaurant?.name ?? 'المطعم';
     const tableInfo = order.table?.name ? ` (طاولة ${order.table.name})` : (order.service_type === 'takeaway' ? ' (سفري)' : '');
     const itemsText = order.items && order.items.length > 0
-        ? '\n📋 تفاصيل الأصناف:\n' + order.items.map(i => `• ${i.quantity}x ${i.item_name_snapshot}`).join('\n')
+        ? '\n📋 تفاصيل الأصناف:\n' + order.items.map(i => `• ${i.quantity}x ${i.item_name_snapshot}${i.selected_flavor ? ` (${i.selected_flavor})` : ''}`).join('\n')
         : '';
     const text = `فاتورة وتتبع طلب #${order.order_number}${tableInfo} من ${restName} 🍽️\n` +
         `• الحالة: ${order.status_label}\n` +
@@ -835,9 +836,10 @@ useRestaurantOrders(restaurantId.value, {
                     <!-- أصناف الطلب مع الملاحظات -->
                     <div v-if="order.items && order.items.length > 0" class="mt-3 pt-2.5 border-t border-stone-100 dark:border-slate-800 space-y-1.5">
                         <div v-for="item in order.items" :key="item.id" class="text-xs text-stone-700 dark:text-stone-300 py-0.5">
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200/40 dark:border-amber-800/40">{{ item.quantity }}x</span>
                                 <span class="font-medium text-stone-800 dark:text-stone-200">{{ item.item_name_snapshot }}</span>
+                                <span v-if="item.selected_flavor" class="rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/50">{{ item.selected_flavor }}</span>
                             </div>
                             <div v-if="item.note" class="mt-0.5 flex items-start gap-1 mr-6 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded px-2 py-0.5 border border-amber-200/60 dark:border-amber-800/50 inline-flex">
                                 <span class="font-bold shrink-0">↳ ملاحظة:</span>
@@ -933,6 +935,9 @@ useRestaurantOrders(restaurantId.value, {
                                         <span class="font-black text-stone-900 shrink-0">
                                             {{ formatMoney(item.subtotal, authRestaurant?.currency) }}
                                         </span>
+                                    </div>
+                                    <div v-if="item.selected_flavor" class="text-[10px] text-stone-700 mt-0.5 pr-4 font-bold">
+                                        ↳ النكهة: {{ item.selected_flavor }}
                                     </div>
                                     <div v-if="item.note" class="text-[10px] text-stone-500 mt-0.5 pr-4 italic">
                                         ↳ {{ item.note }}

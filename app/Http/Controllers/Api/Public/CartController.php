@@ -37,6 +37,7 @@ class CartController extends ApiController
             'menu_item_id' => ['required', 'integer'],
             'quantity' => ['sometimes', 'integer', 'min:1', 'max:99'],
             'note' => ['nullable', 'string', 'max:500'],
+            'selected_flavor' => ['nullable', 'string', 'max:80'],
         ]);
 
         $session = ValidateTableSession::sessionFrom($request);
@@ -65,6 +66,7 @@ class CartController extends ApiController
             $menuItem,
             $validated['quantity'] ?? 1,
             $validated['note'] ?? null,
+            $validated['selected_flavor'] ?? null,
         );
 
         return $this->success(new CartItemResource($cartItem), 201);

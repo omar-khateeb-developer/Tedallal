@@ -8,6 +8,7 @@ export interface MenuItemOption {
     name: string;
     price: string;
     compare_at_price?: string | null;
+    flavors?: string[] | null;
 }
 
 const props = defineProps<{
@@ -23,11 +24,14 @@ const formatUnitPrice = formatAmount;
 
 const emit = defineEmits<{
     close: [];
-    confirm: [payload: { quantity: number; note: string | null }];
+    confirm: [payload: { quantity: number; note: string | null; selected_flavor: string | null }];
 }>();
 
 const quantity = ref(1);
 const note = ref('');
+const selectedFlavor = ref<string>('');
+const availableFlavors = computed(() => (props.item?.flavors ?? []).filter((f) => f && f.trim().length > 0));
+const needsFlavorSelection = computed(() => availableFlavors.value.length > 0 && !selectedFlavor.value);
 
 const itemTotal = computed(() => {
     if (!props.item?.price) return '0';
@@ -40,6 +44,7 @@ const itemTotal = computed(() => {
 watch(() => props.item, (newItem) => {
     quantity.value = 1;
     note.value = '';
+    selectedFlavor.value = '';
     if (newItem) {
         document.body.style.overflow = 'hidden';
     } else {
@@ -122,6 +127,27 @@ function onImageError(event: Event) {
                         </button>
                     </div>
 
+                    <div v-if="availableFlavors.length > 0" class="rounded-2xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 p-3">
+                        <div class="mb-2 flex items-center justify-between text-xs font-bold text-stone-700 dark:text-slate-200">
+                            <span>اختر النكهة <span class="text-rose-500">*</span></span>
+                            <span v-if="!selectedFlavor" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">اختر نكهة واحدة</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button
+                                v-for="flavor in availableFlavors"
+                                :key="flavor"
+                                type="button"
+                                class="min-h-[38px] rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer border"
+                                :class="selectedFlavor === flavor
+                                    ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-white border-amber-600 shadow-sm'
+                                    : 'bg-white dark:bg-slate-900 text-stone-700 dark:text-slate-200 border-stone-200 dark:border-slate-700 hover:border-amber-400'"
+                                @click="selectedFlavor = flavor"
+                            >
+                                {{ flavor }}
+                            </button>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="mb-1 block text-sm font-medium text-stone-600 dark:text-slate-300">ملاحظة على الصنف (اختياري)</label>
                         <textarea
@@ -145,10 +171,10 @@ function onImageError(event: Event) {
                     <button
                         type="button"
                         class="flex-1 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 py-3.5 font-bold text-white shadow-lg shadow-amber-500/20 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-sm"
-                        :disabled="loading"
-                        @click="emit('confirm', { quantity, note: note || null })"
+                        :disabled="loading || needsFlavorSelection"
+                        @click="emit('confirm', { quantity, note: note || null, selected_flavor: selectedFlavor || null })"
                     >
-                        <span>{{ loading ? 'جاري الإضافة...' : 'أضف للسلة' }}</span>
+                        <span>{{ loading ? 'جاري الإضافة...' : (needsFlavorSelection ? 'اختر النكهة أولاً' : 'أضف للسلة') }}</span>
                         <span v-if="!loading" class="text-xs bg-black/20 px-2 py-0.5 rounded-full font-black">
                             • {{ itemTotal }} {{ currency }}
                         </span>

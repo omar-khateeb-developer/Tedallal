@@ -9,11 +9,24 @@ import { useToast } from '@/composables/useToast';
 const { showToast, askConfirm } = useToast();
 
 interface Category { id: number; name: string }
-interface MenuItemRow { id: number; name: string; external_sku?: string | null; description: string; price: string; compare_at_price?: string | null; discount_percent?: number | null; is_available: boolean; is_active: boolean; category_id: number; image: string | null }
+interface MenuItemRow { id: number; name: string; external_sku?: string | null; description: string; flavors?: string[] | null; price: string; compare_at_price?: string | null; discount_percent?: number | null; is_available: boolean; is_active: boolean; category_id: number; image: string | null }
 
 const categories = ref<Category[]>([]);
 const items = ref<MenuItemRow[]>([]);
-const form = ref({ category_id: '', name: '', external_sku: '', description: '', price: '', compare_at_price: '', image: null as File | null });
+const form = ref({ category_id: '', name: '', external_sku: '', description: '', flavorsText: '', price: '', compare_at_price: '', image: null as File | null });
+
+function parseFlavors(raw: string): string[] {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const part of raw.split(/[,،\n]+/)) {
+        const clean = part.trim();
+        if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            list.push(clean);
+        }
+    }
+    return list;
+}
 const toastMessage = ref('');
 const selectedImage = ref<string | null>(null);
 const creatingItem = ref(false);
@@ -42,6 +55,10 @@ async function createItem() {
             formData.append('external_sku', form.value.external_sku);
         }
         formData.append('description', form.value.description);
+        const parsedFlavors = parseFlavors(form.value.flavorsText);
+        if (parsedFlavors.length > 0) {
+            formData.append('flavors', JSON.stringify(parsedFlavors));
+        }
         formData.append('price', form.value.price);
         if (form.value.compare_at_price !== '') {
             formData.append('compare_at_price', form.value.compare_at_price);
@@ -59,6 +76,7 @@ async function createItem() {
         form.value.price = '';
         form.value.compare_at_price = '';
         form.value.description = '';
+        form.value.flavorsText = '';
         form.value.image = null;
         const fileInput = document.getElementById('createImageInput') as HTMLInputElement;
         if (fileInput) fileInput.value = '';
@@ -128,7 +146,8 @@ onMounted(load);
                     <input v-model="form.compare_at_price" class="sm:col-span-3 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="قبل الخصم (مشطوب اختياري)" dir="ltr" title="اتركه فارغاً إذا لم يكن عليه عرض — يجب أن يكون أكبر من السعر الفعلي" />
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-                    <textarea v-model="form.description" class="flex-1 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" rows="1" placeholder="مواصفات الصنف ومكوناته (اختياري)"></textarea>
+                    <textarea v-model="form.description" class="flex-1 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500" rows="1" placeholder="مواصفات الصنف ومكوناته (اختياري)"></textarea>
+                    <input v-model="form.flavorsText" class="flex-1 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="نكهات الصنف (اختياري، افصل بفاصلة: برتقال، مانجو)" />
                     <input type="file" id="createImageInput" accept="image/*" class="sm:w-56 rounded-xl border border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-700 dark:text-stone-300 text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-amber-50 dark:file:bg-amber-950/60 file:text-amber-700 dark:file:text-amber-400 hover:file:bg-amber-100" @change="e => form.image = (e.target as HTMLInputElement).files?.[0] ?? null" />
                     <button class="sm:w-28 py-2 rounded-xl bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950 font-bold flex items-center justify-center transition-all disabled:opacity-50 hover:bg-amber-700 dark:hover:bg-amber-400" :disabled="creatingItem" @click="createItem">
                         <span v-if="creatingItem" class="inline-block h-4 w-4 border-2 border-white dark:border-slate-950 border-t-transparent rounded-full animate-spin ml-2"></span>
@@ -215,14 +234,31 @@ onMounted(load);
                                 حذف
                             </button>
                         </div>
-                        <div class="pl-[60px]">
+                        <div class="pl-[60px] space-y-2">
                             <textarea
                                 :value="item.description"
-                                class="w-full rounded-lg border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500"
+                                class="w-full rounded-lg border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500"
                                 rows="2"
                                 placeholder="مواصفات الصنف ومكوناته (اختياري)"
                                 @change="updateItem(item, 'description', ($event.target as HTMLTextAreaElement).value)"
                             ></textarea>
+                            <div>
+                                <input
+                                    :value="(item.flavors ?? []).join('، ')"
+                                    class="w-full rounded-lg border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-xs px-3 py-1.5 focus:border-amber-500 focus:ring-amber-500"
+                                    placeholder="النكهات المتاحة (اختياري، افصل بفاصلة: جزر وبرتقال، برتقال، أناناس، مانجو)"
+                                    @change="updateItem(item, 'flavors', parseFlavors(($event.target as HTMLInputElement).value))"
+                                />
+                                <div v-if="item.flavors && item.flavors.length > 0" class="mt-1.5 flex flex-wrap gap-1">
+                                    <span
+                                        v-for="flavor in item.flavors"
+                                        :key="flavor"
+                                        class="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300"
+                                    >
+                                        {{ flavor }}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </li>

@@ -10,6 +10,7 @@ class CartItem extends Model
     protected $fillable = [
         'table_session_id',
         'menu_item_id',
+        'selected_flavor',
         'quantity',
         'note',
     ];

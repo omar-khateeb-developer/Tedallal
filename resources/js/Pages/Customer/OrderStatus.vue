@@ -46,7 +46,7 @@ const order = ref<{
     paid_at?: string | null;
     restaurant_type?: string;
     windows_count?: number;
-    items: Array<{ item_name_snapshot: string; quantity: number; subtotal: string; note?: string }>;
+    items: Array<{ item_name_snapshot: string; selected_flavor?: string | null; quantity: number; subtotal: string; note?: string }>;
 } | null>(props.initialOrder || null);
 
 const isBillRequested = ref(false);
@@ -83,7 +83,7 @@ function shareOrderOnWhatsApp() {
     if (!order.value) return;
     const url = props.shareUrl || window.location.href;
     const itemsText = order.value.items && order.value.items.length > 0
-        ? '\n📋 أصناف الطلب:\n' + order.value.items.map(i => `• ${i.quantity}x ${i.item_name_snapshot}`).join('\n')
+        ? '\n📋 أصناف الطلب:\n' + order.value.items.map(i => `• ${i.quantity}x ${i.item_name_snapshot}${i.selected_flavor ? ` (${i.selected_flavor})` : ''}`).join('\n')
         : '';
     const tableText = props.table?.name ? ` (طاولة ${props.table.name})` : '';
     const text = `فاتورة وتتبع طلب #${props.orderNumber}${tableText} من ${props.restaurant.name} 🍽️\n` +
@@ -416,6 +416,9 @@ const currentStepIndex = computed(() => {
                                 <span class="font-medium text-stone-800 dark:text-slate-200">{{ item.item_name_snapshot }}</span>
                             </div>
                             <span class="font-semibold text-stone-600 dark:text-slate-300">{{ formatPrice(item.subtotal) }}</span>
+                        </div>
+                        <div v-if="item.selected_flavor" class="mr-9 mt-1 text-xs text-amber-800 dark:text-amber-300 font-bold">
+                            ↳ النكهة: {{ item.selected_flavor }}
                         </div>
                         <div v-if="item.note" class="mr-9 mt-1 text-xs text-amber-700 dark:text-amber-400 font-medium">
                             ↳ ملاحظة: {{ item.note }}

@@ -13,6 +13,7 @@ class CartItemResource extends JsonResource
         return [
             'id' => $this->id,
             'menu_item_id' => $this->menu_item_id,
+            'selected_flavor' => $this->selected_flavor,
             'quantity' => $this->quantity,
             'note' => $this->note,
             'menu_item' => new MenuItemResource($this->whenLoaded('menuItem')),

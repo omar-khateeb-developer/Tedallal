@@ -249,6 +249,9 @@
                 <tr>
                     <td>
                         <div class="item-name">{{ $item->item_name_snapshot }}</div>
+                        @if($item->selected_flavor)
+                        <span class="item-note">النكهة: {{ $item->selected_flavor }}</span>
+                        @endif
                         @if($item->note)
                         <span class="item-note">- {{ $item->note }}</span>
                         @endif

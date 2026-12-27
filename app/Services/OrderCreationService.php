@@ -75,6 +75,7 @@ final class OrderCreationService
                 $orderItemsData[] = [
                     'menu_item_id' => $menuItem->id,
                     'item_name_snapshot' => $menuItem->name,
+                    'selected_flavor' => $cartItem->selected_flavor,
                     'unit_price' => $menuItem->price,
                     'quantity' => $cartItem->quantity,
                     'subtotal' => $itemSubtotal,

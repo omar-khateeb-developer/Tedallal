@@ -16,6 +16,7 @@ class MenuItemResource extends JsonResource
             'name' => $this->name,
             'external_sku' => $this->external_sku,
             'description' => $this->description,
+            'flavors' => $this->normalizedFlavors(),
             'image' => $this->image,
             'price' => $this->price,
             'compare_at_price' => $this->compare_at_price,

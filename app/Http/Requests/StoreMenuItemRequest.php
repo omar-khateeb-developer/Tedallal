@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\MenuItem;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,6 +15,15 @@ class StoreMenuItemRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->exists('flavors')) {
+            $this->merge([
+                'flavors' => MenuItem::sanitizeFlavors($this->input('flavors')),
+            ]);
+        }
     }
 
     /**
@@ -33,6 +43,8 @@ class StoreMenuItemRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'external_sku' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
+            'flavors' => ['nullable', 'array', 'max:30'],
+            'flavors.*' => ['required', 'string', 'max:80'],
             'price' => ['required', 'numeric', 'min:0'],
             'compare_at_price' => ['nullable', 'numeric', 'min:0', 'gt:price'],
             'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240', 'dimensions:max_width=5000,max_height=5000'],

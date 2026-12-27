@@ -17,6 +17,7 @@ class MenuItem extends Model
         'name',
         'external_sku',
         'description',
+        'flavors',
         'image',
         'price',
         'compare_at_price',
@@ -30,6 +31,7 @@ class MenuItem extends Model
     protected function casts(): array
     {
         return [
+            'flavors' => 'array',
             'price' => 'decimal:2',
             'compare_at_price' => 'decimal:2',
             'sort_order' => 'integer',
@@ -39,6 +41,53 @@ class MenuItem extends Model
     }
 
     public const DEFAULT_IMAGE = '/images/tedallal-golden-logo-pure.png';
+
+    /**
+     * Normalize raw flavor input (array or comma/newline string) into a clean list or null.
+     *
+     * @return list<string>|null
+     */
+    public static function sanitizeFlavors(mixed $raw): ?array
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $items = is_array($decoded)
+                ? $decoded
+                : (preg_split('/[,،\r\n]+/u', $raw) ?: []);
+        } elseif (is_array($raw)) {
+            $items = $raw;
+        } else {
+            return null;
+        }
+
+        $clean = [];
+        foreach ($items as $entry) {
+            if (! is_scalar($entry)) {
+                continue;
+            }
+            $value = trim((string) $entry);
+            if ($value !== '' && ! in_array($value, $clean, true)) {
+                $clean[] = $value;
+            }
+        }
+
+        return $clean === [] ? null : $clean;
+    }
+
+    /** @return list<string> */
+    public function normalizedFlavors(): array
+    {
+        return self::sanitizeFlavors($this->flavors) ?? [];
+    }
+
+    public function hasFlavors(): bool
+    {
+        return $this->normalizedFlavors() !== [];
+    }
 
     protected function image(): \Illuminate\Database\Eloquent\Casts\Attribute
     {
