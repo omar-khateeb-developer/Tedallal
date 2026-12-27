@@ -17,6 +17,8 @@ const restaurant = ref<{
     currency: string;
     auto_print_on_ready?: boolean;
     auto_print_trigger?: 'off' | 'on_ready' | 'on_served';
+    has_offers_feature?: boolean;
+    mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
 } | null>(null);
 
 const form = ref({
@@ -27,6 +29,7 @@ const form = ref({
     windows_count: 1,
     auto_print_on_ready: false,
     auto_print_trigger: 'off' as 'off' | 'on_ready' | 'on_served',
+    mini_coffee_wheel_access: 'customer_page' as 'customer_page' | 'invoice_qr' | 'both',
     navbar_image: null as File | null,
     logo: null as File | null,
     accounting_mapping: {
@@ -245,6 +248,7 @@ async function load() {
         windows_count: data.data.windows_count ?? 1,
         auto_print_on_ready: !!data.data.auto_print_on_ready,
         auto_print_trigger: data.data.auto_print_trigger || (data.data.auto_print_on_ready ? 'on_ready' : 'off'),
+        mini_coffee_wheel_access: data.data.mini_coffee_wheel_access || 'customer_page',
         navbar_image: null,
         logo: null,
         accounting_mapping: {
@@ -274,6 +278,9 @@ async function save() {
         formData.append('currency', form.value.currency);
         formData.append('auto_print_trigger', form.value.auto_print_trigger);
         formData.append('auto_print_on_ready', form.value.auto_print_trigger === 'on_ready' ? '1' : '0');
+        if (restaurant.value?.type === 'mini_coffee') {
+            formData.append('mini_coffee_wheel_access', form.value.mini_coffee_wheel_access);
+        }
         if (restaurant.value?.type === 'prepaid' || restaurant.value?.type === 'mini_coffee') {
             formData.append('windows_count', form.value.windows_count.toString());
         }
@@ -422,6 +429,22 @@ onUnmounted(stopWaPolling);
                         <p class="font-bold text-xs text-stone-800 dark:text-stone-200">نظام المطعم: دفع لاحق (طاولات وصالة)</p>
                         <p class="text-[11px] text-stone-500 dark:text-slate-400">يصل الطلب مباشرة للمطبخ ويتم المحاسبة بعد الانتهاء.</p>
                     </div>
+                </div>
+
+                <div v-if="restaurant.type === 'mini_coffee'" class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-4">
+                    <label for="mini-coffee-wheel-access" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">طريقة وصول الزبون إلى عجلة الحظ</label>
+                    <select
+                        id="mini-coffee-wheel-access"
+                        v-model="form.mini_coffee_wheel_access"
+                        :disabled="!restaurant.has_offers_feature"
+                        class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <option value="customer_page">زر في صفحة متابعة الطلب</option>
+                        <option value="invoice_qr">رمز QR على الفاتورة المطبوعة</option>
+                        <option value="both">زر المتابعة ورمز QR على الفاتورة</option>
+                    </select>
+                    <p v-if="restaurant.has_offers_feature" class="mt-1.5 text-xs text-amber-800 dark:text-amber-300">يظهر الوصول بعد تأكيد الدفع. خيار الفاتورة يحتاج طابعة؛ الخيار الافتراضي هو زر صفحة متابعة الطلب.</p>
+                    <p v-else class="mt-1.5 text-xs text-amber-800 dark:text-amber-300">تحتاج هذه الميزة إلى تفعيل نظام العروض للمطعم من مدير المنصة.</p>
                 </div>
 
                 <div>

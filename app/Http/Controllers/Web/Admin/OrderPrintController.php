@@ -31,8 +31,12 @@ class OrderPrintController extends Controller
         $wheelQrBase64 = null;
         $wheelUrl = null;
 
-        // Generate unique lucky wheel QR code printed on invoice unless cancelled, zero-total, or already using a wheel voucher
+        $miniCoffeeAllowsInvoiceQr = ! $restaurant->isMiniCoffee()
+            || in_array($restaurant->miniCoffeeWheelAccessMethod(), ['invoice_qr', 'both'], true);
+
+        // Generate a lucky wheel QR only when the restaurant's access settings allow it.
         $eligibleForWheel = $restaurant->hasOffersFeature()
+            && $miniCoffeeAllowsInvoiceQr
             && $order->status !== \App\Enums\OrderStatus::Cancelled
             && (float) $order->total > 0
             && ! ($order->promoCode && $order->promoCode->source === 'wheel');

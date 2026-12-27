@@ -23,6 +23,8 @@ class RestaurantResource extends JsonResource
             'currency' => $this->currency,
             'auto_print_trigger' => $this->autoPrintTrigger(),
             'auto_print_on_ready' => $this->shouldAutoPrintOnReady(),
+            'has_offers_feature' => $this->hasOffersFeature(),
+            'mini_coffee_wheel_access' => $this->miniCoffeeWheelAccessMethod(),
             'accounting_mapping' => array_merge([
                 'cash_account_code' => '10101',
                 'cash_account_name' => 'الصندوق الرئيسي',

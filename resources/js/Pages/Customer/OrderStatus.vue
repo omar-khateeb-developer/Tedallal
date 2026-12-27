@@ -14,6 +14,9 @@ const props = defineProps<{
     restaurant: {
         name: string;
         currency: string;
+        type?: string;
+        has_offers_feature?: boolean;
+        mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
         navbar_image?: string | null;
         logo?: string | null;
     };
@@ -179,6 +182,8 @@ const isPrepaid = computed(() =>
 );
 const showMiniCoffeeWheel = computed(() =>
     order.value?.restaurant_type === 'mini_coffee'
+    && props.restaurant.has_offers_feature
+    && ['customer_page', 'both'].includes(props.restaurant.mini_coffee_wheel_access ?? 'customer_page')
     && Boolean(order.value?.paid_at)
     && Boolean(props.wheelToken)
     && !props.isWheelClaimed

@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Restaurant extends Model
 {
     use HasFactory;
+
+    public const MINI_COFFEE_WHEEL_ACCESS_METHODS = ['customer_page', 'invoice_qr', 'both'];
+
     protected $fillable = [
         'name',
         'slug',
@@ -116,6 +119,15 @@ class Restaurant extends Model
     public function isMiniCoffee(): bool
     {
         return ($this->type ?? 'postpaid') === 'mini_coffee';
+    }
+
+    public function miniCoffeeWheelAccessMethod(): string
+    {
+        $method = ($this->features ?? [])['mini_coffee_wheel_access'] ?? 'customer_page';
+
+        return in_array($method, self::MINI_COFFEE_WHEEL_ACCESS_METHODS, true)
+            ? $method
+            : 'customer_page';
     }
 
     protected function logo(): \Illuminate\Database\Eloquent\Casts\Attribute

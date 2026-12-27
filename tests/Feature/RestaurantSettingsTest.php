@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Restaurant;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,39 @@ class RestaurantSettingsTest extends TestCase
             'auto_print_trigger' => 'invalid_mode',
         ])->assertStatus(422)
           ->assertJsonValidationErrors(['auto_print_trigger']);
+    }
+
+    public function test_mini_coffee_admin_can_select_the_lucky_wheel_access_method(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $restaurant = Restaurant::findOrFail($admin->restaurant_id);
+
+        $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
+            'mini_coffee_wheel_access' => 'customer_page',
+        ])->assertStatus(422);
+
+        $restaurant->update([
+            'type' => 'mini_coffee',
+            'plan' => 'pro',
+            'subscription_expires_at' => null,
+            'features' => array_merge($restaurant->features ?? [], ['offers' => true]),
+        ]);
+        $admin->unsetRelation('restaurant');
+
+        $this->actingAs($admin)->getJson('/api/admin/restaurant')
+            ->assertOk()
+            ->assertJsonPath('data.mini_coffee_wheel_access', 'customer_page')
+            ->assertJsonPath('data.has_offers_feature', true);
+
+        $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
+            'mini_coffee_wheel_access' => 'invoice_qr',
+        ])->assertOk()
+            ->assertJsonPath('data.mini_coffee_wheel_access', 'invoice_qr');
+
+        $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
+            'mini_coffee_wheel_access' => 'invalid',
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['mini_coffee_wheel_access']);
     }
 
     public function test_staff_cannot_update_auto_print_trigger(): void

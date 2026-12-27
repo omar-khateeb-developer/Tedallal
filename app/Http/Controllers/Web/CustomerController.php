@@ -208,6 +208,8 @@ class CustomerController extends Controller
 
         $restaurantData = array_merge($table->restaurant->toArray(), [
             'currency' => $cleanCurrency,
+            'has_offers_feature' => $table->restaurant->hasOffersFeature(),
+            'mini_coffee_wheel_access' => $table->restaurant->miniCoffeeWheelAccessMethod(),
         ]);
 
         $urlPromoData = null;
