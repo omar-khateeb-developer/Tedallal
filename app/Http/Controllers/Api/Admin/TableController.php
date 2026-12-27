@@ -176,9 +176,76 @@ class TableController extends ApiController
         ]);
     }
 
-    public function closeActiveSession(RestaurantTable $table)
+    public function closeActiveSession(Request $request, RestaurantTable $table, \\App\\Services\\MiniCoffeeSessionFeeService $feeService)
     {
         $this->authorizeTable($table);
+
+        if ($table->restaurant?->isMiniCoffee()) {
+            abort_unless(
+                $request->user()?->isAdmin() || $request->user()?->isCashier() || $request->user()?->isSupervisor(),
+                403
+            );
+
+            $validated = $request->validate([
+                'occupied_seats' => ['sometimes', 'integer', 'min:1', 'max:50'],
+                'payment_confirmed' => ['sometimes', 'boolean'],
+            ]);
+
+            return \\Illuminate\\Support\\Facades\\DB::transaction(function () use ($table, $request, $validated, $feeService) {
+                $lockedTable = RestaurantTable::query()->whereKey($table->id)->lockForUpdate()->firstOrFail();
+                $session = $lockedTable->sessions()->where('status', 'active')->lockForUpdate()->latest('started_at')->first();
+
+                if (! $session) {
+                    return $this->success(['message' => 'لا توجد جلسة نشطة.', 'table' => new RestaurantTableResource($lockedTable)]);
+                }
+
+                $occupiedSeats = (int) ($validated['occupied_seats'] ?? $session->occupied_seats ?? 1);
+                if ($occupiedSeats > (int) $lockedTable->capacity) {
+                    return $this->error('عدد الكراسي المشغولة يتجاوز سعة الطاولة.', 422);
+                }
+
+                $unfinishedOrders = $session->orders()
+                    ->whereIn('status', ['pending', 'accepted', 'preparing', 'ready'])
+                    ->exists();
+                if ($unfinishedOrders) {
+                    return $this->error('لا يمكن إغلاق الجلسة قبل اكتمال الطلبات النشطة.', 422);
+                }
+
+                $restaurant = $lockedTable->restaurant;
+                $feeSettings = $restaurant->miniCoffeeSessionFeeSettings();
+                $paymentConfirmed = (bool) ($validated['payment_confirmed'] ?? false);
+                if ($feeSettings['session_end_method'] === 'final_payment' && ! $paymentConfirmed) {
+                    return $this->error('أكد استلام الحساب النهائي قبل إنهاء الجلسة.', 422);
+                }
+
+                $closedSession = $feeService->close($session, $occupiedSeats, $paymentConfirmed);
+                if ($paymentConfirmed) {
+                    $closedSession->orders()
+                        ->where('status', '!=', 'cancelled')
+                        ->whereNull('paid_at')
+                        ->update([
+                            'paid_at' => $closedSession->settled_at,
+                            'paid_by' => $request->user()->id,
+                        ]);
+                }
+
+                $lockedTable->update([
+                    'operational_stage' => 'cleaning',
+                    'stage_updated_at' => now(),
+                    'bill_requested_at' => null,
+                    'current_guest_name' => null,
+                ]);
+                TableUpdated::dispatchSafe($lockedTable);
+                \\App\\Services\\ActivityLogger::log('close_mini_coffee_session', "تم إغلاق جلسة مقهى صغير للطاولة: {$lockedTable->name}");
+
+                return $this->success([
+                    'message' => 'تم إنهاء الجلسة وإعداد الفاتورة النهائية.',
+                    'table' => new RestaurantTableResource($lockedTable->fresh()),
+                    'invoice_url' => route('admin.table_sessions.print', ['session' => $closedSession->id]),
+                    'session_fee_total' => $closedSession->session_fee_total,
+                ]);
+            });
+        }
 
         $session = $table->activeSession;
         if ($session) {
@@ -197,6 +264,32 @@ class TableController extends ApiController
 
         return $this->success([
             'message' => "تم إخلاء الطاولة ({$table->name}) ونقلها لمرحلة التنظيف.",
+            'table' => new RestaurantTableResource($table->fresh()),
+        ]);
+    }
+
+    public function updateMiniCoffeeSessionOccupancy(Request $request, RestaurantTable $table)
+    {
+        $this->authorizeTable($table);
+        abort_unless($table->restaurant?->isMiniCoffee(), 404);
+
+        $validated = $request->validate([
+            'occupied_seats' => ['required', 'integer', 'min:1', 'max:50'],
+        ]);
+        $occupiedSeats = (int) $validated['occupied_seats'];
+        if ($occupiedSeats > (int) $table->capacity) {
+            return $this->error('عدد الكراسي المشغولة يتجاوز سعة الطاولة.', 422);
+        }
+
+        $session = $table->sessions()->where('status', 'active')->lockForUpdate()->first();
+        if (! $session) {
+            return $this->error('لا توجد جلسة نشطة لهذه الطاولة.', 404);
+        }
+
+        $session->update(['occupied_seats' => $occupiedSeats]);
+
+        return $this->success([
+            'occupied_seats' => $session->occupied_seats,
             'table' => new RestaurantTableResource($table->fresh()),
         ]);
     }

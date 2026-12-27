@@ -18,6 +18,8 @@ const { isDark, toggleTheme, initTheme } = useTheme();
 
 const user = computed(() => (page.props.auth as any)?.user);
 const restaurant = computed(() => (page.props.auth as any)?.restaurant);
+const isPrepaidRestaurant = computed(() => restaurant.value?.payment_mode === 'prepaid'
+    || (restaurant.value?.type === 'prepaid' && !restaurant.value?.payment_mode));
 const userRole = computed(() => user.value?.role);
 const roleLabel = computed(() => user.value?.role_label);
 
@@ -137,7 +139,7 @@ onMounted(() => {
                                         
                                         <!-- Badges: Visible ONLY on 2xl desktop (1536px+) to guarantee zero header collision at 1280px-1440px -->
                                         <span
-                                            v-if="['prepaid', 'mini_coffee'].includes(restaurant.type)"
+                                            v-if="isPrepaidRestaurant"
                                             class="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 shadow-2xs whitespace-nowrap"
                                             title="نظام دفع مسبق ونوافذ استلام ذاتية"
                                         >
@@ -357,7 +359,7 @@ onMounted(() => {
                                                     </span>
                                                 </div>
                                                 <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-                                                    <span>{{ restaurant.type === 'mini_coffee' ? 'مقهى صغير' : (restaurant.type === 'prepaid' ? 'دفع مسبق' : 'دفع لاحق') }}</span>
+                                                    <span>{{ restaurant.type === 'mini_coffee' ? `مقهى صغير · ${isPrepaidRestaurant ? 'دفع مسبق' : 'دفع لاحق'}` : (isPrepaidRestaurant ? 'دفع مسبق' : 'دفع لاحق') }}</span>
                                                     <span v-if="restaurant.is_in_grace_period" class="text-amber-600 font-bold">🛡️ سماح ({{ restaurant.grace_hours_remaining }}س)</span>
                                                     <span v-else-if="restaurant.is_expired" class="text-rose-600 font-bold">⚠️ منتهي</span>
                                                     <span v-else-if="restaurant.days_remaining !== null" class="text-emerald-600 font-bold">
@@ -451,7 +453,7 @@ onMounted(() => {
                             </div>
                             <!-- Mobile Restaurant Type Badge -->
                             <span
-                                v-if="['prepaid', 'mini_coffee'].includes(restaurant.type)"
+                                v-if="isPrepaidRestaurant"
                                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 shadow-2xs whitespace-nowrap shrink-0"
                             >
                                 <span class="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>

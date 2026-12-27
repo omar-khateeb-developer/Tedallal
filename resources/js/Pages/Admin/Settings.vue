@@ -19,6 +19,10 @@ const restaurant = ref<{
     auto_print_trigger?: 'off' | 'on_ready' | 'on_served';
     has_offers_feature?: boolean;
     mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
+    mini_coffee_payment_mode?: 'prepaid' | 'postpaid';
+    mini_coffee_seat_fee?: string;
+    mini_coffee_hourly_fee?: string;
+    mini_coffee_session_end_method?: 'final_payment' | 'cashier_close';
 } | null>(null);
 
 const form = ref({
@@ -30,6 +34,10 @@ const form = ref({
     auto_print_on_ready: false,
     auto_print_trigger: 'off' as 'off' | 'on_ready' | 'on_served',
     mini_coffee_wheel_access: 'customer_page' as 'customer_page' | 'invoice_qr' | 'both',
+    mini_coffee_payment_mode: 'postpaid' as 'prepaid' | 'postpaid',
+    mini_coffee_seat_fee: '0',
+    mini_coffee_hourly_fee: '0',
+    mini_coffee_session_end_method: 'cashier_close' as 'final_payment' | 'cashier_close',
     navbar_image: null as File | null,
     logo: null as File | null,
     accounting_mapping: {
@@ -249,6 +257,10 @@ async function load() {
         auto_print_on_ready: !!data.data.auto_print_on_ready,
         auto_print_trigger: data.data.auto_print_trigger || (data.data.auto_print_on_ready ? 'on_ready' : 'off'),
         mini_coffee_wheel_access: data.data.mini_coffee_wheel_access || 'customer_page',
+        mini_coffee_payment_mode: data.data.mini_coffee_payment_mode || 'postpaid',
+        mini_coffee_seat_fee: String(data.data.mini_coffee_seat_fee ?? '0'),
+        mini_coffee_hourly_fee: String(data.data.mini_coffee_hourly_fee ?? '0'),
+        mini_coffee_session_end_method: data.data.mini_coffee_session_end_method || 'cashier_close',
         navbar_image: null,
         logo: null,
         accounting_mapping: {
@@ -280,6 +292,10 @@ async function save() {
         formData.append('auto_print_on_ready', form.value.auto_print_trigger === 'on_ready' ? '1' : '0');
         if (restaurant.value?.type === 'mini_coffee') {
             formData.append('mini_coffee_wheel_access', form.value.mini_coffee_wheel_access);
+            formData.append('mini_coffee_payment_mode', form.value.mini_coffee_payment_mode);
+            formData.append('mini_coffee_seat_fee', form.value.mini_coffee_seat_fee || '0');
+            formData.append('mini_coffee_hourly_fee', form.value.mini_coffee_hourly_fee || '0');
+            formData.append('mini_coffee_session_end_method', form.value.mini_coffee_session_end_method);
         }
         if (restaurant.value?.type === 'prepaid' || restaurant.value?.type === 'mini_coffee') {
             formData.append('windows_count', form.value.windows_count.toString());
@@ -431,7 +447,36 @@ onUnmounted(stopWaPolling);
                     </div>
                 </div>
 
-                <div v-if="restaurant.type === 'mini_coffee'" class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-4">
+                <div v-if="restaurant.type === 'mini_coffee'" class="space-y-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-4">
+                    <div>
+                        <label for="mini-coffee-payment-mode" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">طريقة دفع الطلبات</label>
+                        <select id="mini-coffee-payment-mode" v-model="form.mini_coffee_payment_mode" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white">
+                            <option value="postpaid">الدفع بعد الجلوس (لاحق)</option>
+                            <option value="prepaid">الدفع قبل التحضير (مسبق)</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label for="mini-coffee-seat-fee" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">رسم الكرسي للجلسة</label>
+                            <input id="mini-coffee-seat-fee" v-model="form.mini_coffee_seat_fee" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white" />
+                        </div>
+                        <div>
+                            <label for="mini-coffee-hourly-fee" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">رسوم الجلوس لكل ساعة</label>
+                            <input id="mini-coffee-hourly-fee" v-model="form.mini_coffee_hourly_fee" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="mini-coffee-session-end" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">إنهاء جلسة الطاولة</label>
+                        <select id="mini-coffee-session-end" v-model="form.mini_coffee_session_end_method" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white">
+                            <option value="final_payment">عند تأكيد دفع الحساب النهائي</option>
+                            <option value="cashier_close">عند إنهاء الجلسة من الكاشير</option>
+                        </select>
+                        <p class="mt-1 text-xs text-amber-800 dark:text-amber-300">تبدأ الرسوم مع أول طلب QR. سعر الجلسة يُحفظ عند بدايتها، ويُعرض إجمالياً في الفاتورة.</p>
+                    </div>
+
+                    <div>
                     <label for="mini-coffee-wheel-access" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">طريقة وصول الزبون إلى عجلة الحظ</label>
                     <select
                         id="mini-coffee-wheel-access"
@@ -445,6 +490,7 @@ onUnmounted(stopWaPolling);
                     </select>
                     <p v-if="restaurant.has_offers_feature" class="mt-1.5 text-xs text-amber-800 dark:text-amber-300">يظهر الوصول بعد تأكيد الدفع. خيار الفاتورة يحتاج طابعة؛ الخيار الافتراضي هو زر صفحة متابعة الطلب.</p>
                     <p v-else class="mt-1.5 text-xs text-amber-800 dark:text-amber-300">تحتاج هذه الميزة إلى تفعيل نظام العروض للمطعم من مدير المنصة.</p>
+                    </div>
                 </div>
 
                 <div>

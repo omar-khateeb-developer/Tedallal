@@ -53,6 +53,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $request->user()->restaurant->id,
                     'name' => $request->user()->restaurant->name,
                     'type' => $request->user()->restaurant->type ?? 'postpaid',
+                    'payment_mode' => $request->user()->restaurant->isPrepaid() ? 'prepaid' : 'postpaid',
                     'type_label' => ($request->user()->restaurant->type ?? 'postpaid') === 'prepaid' ? 'دفع مسبق (Prepaid)' : 'دفع لاحق (Postpaid)',
                     'windows_count' => (int) ($request->user()->restaurant->windows_count ?? 1),
                     'currency' => $request->user()->restaurant->currency,

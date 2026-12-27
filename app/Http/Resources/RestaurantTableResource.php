@@ -68,6 +68,7 @@ class RestaurantTableResource extends JsonResource
             'active_session' => $activeSession ? [
                 'id' => $activeSession->id,
                 'started_at' => $activeSession->started_at?->toIso8601String(),
+                'occupied_seats' => $activeSession->occupied_seats,
             ] : null,
             'active_order' => $latestOrder,
             'public_url' => $this->publicUrl(),

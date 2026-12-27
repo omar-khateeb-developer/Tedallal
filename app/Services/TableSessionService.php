@@ -50,8 +50,16 @@ final class TableSessionService
                     ->whereNotIn('status', [\App\Enums\OrderStatus::Served, \App\Enums\OrderStatus::Cancelled])
                     ->exists();
 
-                $isExpiredByTime = $existing->started_at && $existing->started_at->diffInHours(now()) >= 4 && !$hasActiveOrders;
-                $isHardExpired = $existing->started_at && $existing->started_at->diffInHours(now()) >= 12;
+                $isFeeBearingMiniCoffeeSession = $table->restaurant?->isMiniCoffee()
+                    && $existing->billing_started_at !== null
+                    && ((float) $existing->seat_fee_rate > 0 || (float) $existing->hourly_fee_rate > 0);
+                $isExpiredByTime = ! $isFeeBearingMiniCoffeeSession
+                    && $existing->started_at
+                    && $existing->started_at->diffInHours(now()) >= 4
+                    && ! $hasActiveOrders;
+                $isHardExpired = ! $isFeeBearingMiniCoffeeSession
+                    && $existing->started_at
+                    && $existing->started_at->diffInHours(now()) >= 12;
 
                 if ($isExpiredByTime || $isHardExpired) {
                     $existing->close();

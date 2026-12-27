@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Web\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Web\Admin\TableSessionInvoiceController;
 use App\Http\Controllers\Web\Admin\TablePrintController;
 use App\Http\Controllers\Web\ConsultationController;
 use App\Http\Controllers\Web\CustomerController;
@@ -71,6 +72,7 @@ Route::middleware(['auth', 'verified', 'permission:manage_orders'])->prefix('adm
     Route::get('/orders', [AdminDashboardController::class, 'orders'])->name('orders');
     Route::get('/orders/shift-report', \App\Http\Controllers\Web\Admin\ShiftReportController::class)->name('orders.shift-report');
     Route::get('/orders/{order}/print', \App\Http\Controllers\Web\Admin\OrderPrintController::class)->name('orders.print');
+    Route::get('/table-sessions/{session}/print', TableSessionInvoiceController::class)->name('table_sessions.print');
 });
 
 Route::middleware(['auth', 'verified', 'role:admin,supervisor'])->prefix('admin')->name('admin.')->group(function () {

@@ -16,6 +16,7 @@ final class OrderCreationService
     public function __construct(
         private readonly CartService $cartService,
         private readonly OrderNumberGenerator $orderNumberGenerator,
+        private readonly MiniCoffeeSessionFeeService $miniCoffeeSessionFeeService,
     ) {}
 
     public function createFromCart(TableSession $session, ?string $customerNote = null, ?string $promoCodeStr = null, ?string $serviceType = 'dine_in'): Order
@@ -110,6 +111,8 @@ final class OrderCreationService
             
             $total = MoneyCalculator::subtract($subtotal, $discountAmount);
             if ((float)$total < 0) $total = '0.00';
+
+            $this->miniCoffeeSessionFeeService->startBilling($lockedSession, $restaurant);
 
             $effectiveServiceType = ($table && $table->isTakeaway())
                 ? 'takeaway'

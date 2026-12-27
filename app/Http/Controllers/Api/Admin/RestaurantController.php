@@ -57,18 +57,30 @@ class RestaurantController extends ApiController
             unset($validated['auto_print_on_ready']);
         }
 
-        if (array_key_exists('mini_coffee_wheel_access', $validated)) {
+        $miniCoffeeSettings = [
+            'mini_coffee_wheel_access',
+            'mini_coffee_payment_mode',
+            'mini_coffee_seat_fee',
+            'mini_coffee_hourly_fee',
+            'mini_coffee_session_end_method',
+        ];
+
+        if (array_intersect($miniCoffeeSettings, array_keys($validated))) {
             if (! $restaurant->isMiniCoffee()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'إعداد طريقة الوصول إلى عجلة الحظ متاح للمقاهي الصغيرة فقط.',
+                    'message' => 'هذه الإعدادات متاحة للمقاهي الصغيرة فقط.',
                 ], 422);
             }
 
             $features = $validated['features'] ?? ($restaurant->features ?? []);
-            $features['mini_coffee_wheel_access'] = $validated['mini_coffee_wheel_access'];
+            foreach ($miniCoffeeSettings as $setting) {
+                if (array_key_exists($setting, $validated)) {
+                    $features[$setting] = $validated[$setting];
+                    unset($validated[$setting]);
+                }
+            }
             $validated['features'] = $features;
-            unset($validated['mini_coffee_wheel_access']);
         }
 
         if ($request->has('accounting_mapping')) {

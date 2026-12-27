@@ -24,7 +24,12 @@ class RestaurantResource extends JsonResource
             'auto_print_trigger' => $this->autoPrintTrigger(),
             'auto_print_on_ready' => $this->shouldAutoPrintOnReady(),
             'has_offers_feature' => $this->hasOffersFeature(),
-            'mini_coffee_wheel_access' => $this->miniCoffeeWheelAccessMethod(),
+            'mini_coffee_wheel_access' => $this->when($this->isMiniCoffee(), $this->miniCoffeeWheelAccessMethod()),
+            'mini_coffee_payment_mode' => $this->when($this->isMiniCoffee(), $this->miniCoffeePaymentMode()),
+            'payment_mode' => $this->isPrepaid() ? 'prepaid' : 'postpaid',
+            'mini_coffee_seat_fee' => $this->when($this->isMiniCoffee(), $this->miniCoffeeSessionFeeSettings()['seat_fee']),
+            'mini_coffee_hourly_fee' => $this->when($this->isMiniCoffee(), $this->miniCoffeeSessionFeeSettings()['hourly_fee']),
+            'mini_coffee_session_end_method' => $this->when($this->isMiniCoffee(), $this->miniCoffeeSessionFeeSettings()['session_end_method']),
             'accounting_mapping' => array_merge([
                 'cash_account_code' => '10101',
                 'cash_account_name' => 'الصندوق الرئيسي',

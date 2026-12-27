@@ -14,7 +14,16 @@ class TableSession extends Model
         'session_token',
         'status',
         'started_at',
+        'billing_started_at',
+        'occupied_seats',
+        'seat_fee_rate',
+        'hourly_fee_rate',
+        'session_duration_minutes',
+        'seat_fee_amount',
+        'hourly_fee_amount',
+        'session_fee_total',
         'closed_at',
+        'settled_at',
     ];
 
     protected function casts(): array
@@ -22,7 +31,16 @@ class TableSession extends Model
         return [
             'status' => SessionStatus::class,
             'started_at' => 'datetime',
+            'billing_started_at' => 'datetime',
+            'occupied_seats' => 'integer',
+            'session_duration_minutes' => 'integer',
+            'seat_fee_rate' => 'decimal:2',
+            'hourly_fee_rate' => 'decimal:2',
+            'seat_fee_amount' => 'decimal:2',
+            'hourly_fee_amount' => 'decimal:2',
+            'session_fee_total' => 'decimal:2',
             'closed_at' => 'datetime',
+            'settled_at' => 'datetime',
         ];
     }
 

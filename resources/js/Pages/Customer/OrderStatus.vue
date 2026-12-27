@@ -15,6 +15,7 @@ const props = defineProps<{
         name: string;
         currency: string;
         type?: string;
+        payment_mode?: 'prepaid' | 'postpaid';
         has_offers_feature?: boolean;
         mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
         navbar_image?: string | null;
@@ -178,7 +179,8 @@ onUnmounted(() => {
 });
 
 const isPrepaid = computed(() =>
-    order.value?.restaurant_type === 'prepaid' || order.value?.restaurant_type === 'mini_coffee'
+    props.restaurant.payment_mode === 'prepaid'
+    || (order.value?.restaurant_type === 'prepaid' && !props.restaurant.payment_mode)
 );
 const showMiniCoffeeWheel = computed(() =>
     order.value?.restaurant_type === 'mini_coffee'

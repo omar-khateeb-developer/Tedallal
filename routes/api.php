@@ -135,6 +135,11 @@ Route::prefix('admin')->middleware(['auth:sanctum'])->group(function () {
         Route::patch('waitlist/{entry}/status', [\App\Http\Controllers\Api\Admin\WaitlistController::class, 'updateStatus']);
     });
 
+    Route::middleware('permission:manage_orders')->group(function () {
+        Route::post('tables/{table}/mini-coffee/close-session', [AdminTableController::class, 'closeActiveSession']);
+        Route::patch('tables/{table}/mini-coffee/session-occupancy', [AdminTableController::class, 'updateMiniCoffeeSessionOccupancy']);
+    });
+
     Route::middleware('permission:manage_menu')->group(function () {
         Route::get('menu/categories', [MenuCategoryController::class, 'index']);
         Route::post('menu/categories', [MenuCategoryController::class, 'store']);

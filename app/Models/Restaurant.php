@@ -94,7 +94,8 @@ class Restaurant extends Model
 
     public function isPrepaid(): bool
     {
-        return in_array(($this->type ?? 'postpaid'), ['prepaid', 'mini_coffee'], true);
+        return ($this->type ?? 'postpaid') === 'prepaid'
+            || ($this->isMiniCoffee() && $this->miniCoffeePaymentMode() === 'prepaid');
     }
 
     public static function generateUniqueSlug(string $name): string
@@ -113,7 +114,7 @@ class Restaurant extends Model
 
     public function isPostpaid(): bool
     {
-        return ($this->type ?? 'postpaid') === 'postpaid';
+        return ! $this->isPrepaid();
     }
 
     public function isMiniCoffee(): bool
@@ -128,6 +129,26 @@ class Restaurant extends Model
         return in_array($method, self::MINI_COFFEE_WHEEL_ACCESS_METHODS, true)
             ? $method
             : 'customer_page';
+    }
+
+    public function miniCoffeePaymentMode(): string
+    {
+        $mode = ($this->features ?? [])['mini_coffee_payment_mode'] ?? 'postpaid';
+
+        return in_array($mode, ['prepaid', 'postpaid'], true) ? $mode : 'postpaid';
+    }
+
+    /** @return array{seat_fee: string, hourly_fee: string, session_end_method: string} */
+    public function miniCoffeeSessionFeeSettings(): array
+    {
+        $features = is_array($this->features) ? $this->features : [];
+        $endMethod = $features['mini_coffee_session_end_method'] ?? 'cashier_close';
+
+        return [
+            'seat_fee' => \\App\\Support\\MoneyCalculator::normalize(isset($features['mini_coffee_seat_fee']) ? (string) $features['mini_coffee_seat_fee'] : '0'),
+            'hourly_fee' => \\App\\Support\\MoneyCalculator::normalize(isset($features['mini_coffee_hourly_fee']) ? (string) $features['mini_coffee_hourly_fee'] : '0'),
+            'session_end_method' => in_array($endMethod, ['final_payment', 'cashier_close'], true) ? $endMethod : 'cashier_close',
+        ];
     }
 
     protected function logo(): \Illuminate\Database\Eloquent\Casts\Attribute

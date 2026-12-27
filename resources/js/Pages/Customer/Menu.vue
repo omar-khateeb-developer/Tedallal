@@ -34,6 +34,8 @@ const props = defineProps<{
         name: string;
         currency: string;
         type?: string;
+        payment_mode?: 'prepaid' | 'postpaid';
+        mini_coffee_session_fees?: { seat_fee?: string; hourly_fee?: string };
         windows_count?: number;
         navbar_image?: string | null;
         logo?: string | null;
@@ -154,6 +156,12 @@ const selectedItem = ref<MenuItem | null>(null);
 const adding = ref(false);
 const submitting = ref(false);
 const isTakeawayPoint = computed(() => props.table?.table_type === 'takeaway');
+const isPrepaid = computed(() => props.restaurant.payment_mode === 'prepaid'
+    || (props.restaurant.type === 'prepaid' && !props.restaurant.payment_mode));
+const miniCoffeeFeesVisible = computed(() => props.restaurant.type === 'mini_coffee' && (
+    Number(props.restaurant.mini_coffee_session_fees?.seat_fee ?? 0) > 0
+    || Number(props.restaurant.mini_coffee_session_fees?.hourly_fee ?? 0) > 0
+));
 const customerNote = ref('');
 const serviceType = ref<'dine_in' | 'takeaway'>(
     props.table?.table_type === 'takeaway' ? 'takeaway' : 'dine_in'
@@ -659,6 +667,10 @@ onUnmounted(() => {
         </template>
 
         <!-- هيدر الضيافة التفاعلي مع شريط بحث عائم متقاطع مع الحافة المنحنية -->
+        <div v-if="miniCoffeeFeesVisible" class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+            رسوم الجلسة: {{ formatMoney(restaurant.mini_coffee_session_fees?.seat_fee ?? '0', restaurant.currency) }} للكرسي مرة واحدة<span v-if="Number(restaurant.mini_coffee_session_fees?.hourly_fee ?? 0) > 0">، و{{ formatMoney(restaurant.mini_coffee_session_fees?.hourly_fee ?? '0', restaurant.currency) }} لكل ساعة</span>.
+        </div>
+
         <section class="-mx-4 sm:mx-0 sm:mt-3 mb-3 sm:rounded-3xl sm:overflow-hidden sm:shadow-sm">
             <div
                 class="relative overflow-hidden px-4 pt-4 pb-10 bg-cover bg-center"
@@ -1425,7 +1437,7 @@ onUnmounted(() => {
             ref="cartDrawerRef"
             v-model:open="cartOpen"
             :currency="restaurant.currency"
-            :is-prepaid="restaurant.type === 'prepaid' || restaurant.type === 'mini_coffee' || (restaurant as any).restaurant_type === 'prepaid' || (restaurant as any).restaurant_type === 'mini_coffee'"
+            :is-prepaid="isPrepaid || (restaurant as any).restaurant_type === 'prepaid'"
             :is-takeaway-point="isTakeawayPoint"
             :initial-promo-code="promoCode"
             :submitting="submitting"
@@ -1443,7 +1455,7 @@ onUnmounted(() => {
             :currency="restaurant.currency"
             :item-count="cartCount"
             :loading="submitting"
-            :is-prepaid="restaurant.type === 'prepaid' || restaurant.type === 'mini_coffee'"
+            :is-prepaid="isPrepaid"
             :is-takeaway-point="isTakeawayPoint"
             @close="checkoutOpen = false"
             @confirm="submitOrder"
