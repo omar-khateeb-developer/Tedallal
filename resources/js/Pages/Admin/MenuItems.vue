@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import axios from 'axios';
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import AdminNav from '@/Components/Admin/AdminNav.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { useToast } from '@/composables/useToast';
@@ -11,6 +11,8 @@ const { showToast, askConfirm } = useToast();
 interface Category { id: number; name: string }
 interface MenuItemRow { id: number; name: string; external_sku?: string | null; description: string; flavors?: string[] | null; price: string; compare_at_price?: string | null; discount_percent?: number | null; is_available: boolean; is_active: boolean; category_id: number; image: string | null }
 
+const page = usePage<any>();
+const isMiniCoffee = computed(() => page.props.auth?.restaurant?.type === 'mini_coffee');
 const categories = ref<Category[]>([]);
 const items = ref<MenuItemRow[]>([]);
 const form = ref({ category_id: '', name: '', external_sku: '', description: '', flavorsText: '', price: '', compare_at_price: '', image: null as File | null });
@@ -51,7 +53,7 @@ async function createItem() {
         const formData = new FormData();
         formData.append('category_id', form.value.category_id);
         formData.append('name', form.value.name);
-        if (form.value.external_sku) {
+        if (!isMiniCoffee.value && form.value.external_sku) {
             formData.append('external_sku', form.value.external_sku);
         }
         formData.append('description', form.value.description);
@@ -60,7 +62,7 @@ async function createItem() {
             formData.append('flavors', JSON.stringify(parsedFlavors));
         }
         formData.append('price', form.value.price);
-        if (form.value.compare_at_price !== '') {
+        if (!isMiniCoffee.value && form.value.compare_at_price !== '') {
             formData.append('compare_at_price', form.value.compare_at_price);
         }
         if (form.value.image) {
@@ -137,13 +139,13 @@ onMounted(load);
             <AdminNav />
             <div class="mb-4 space-y-2">
                 <div class="grid gap-2 sm:grid-cols-12">
-                    <select v-model="form.category_id" class="sm:col-span-2 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500">
+                    <select v-model="form.category_id" :class="isMiniCoffee ? 'sm:col-span-3' : 'sm:col-span-2'" class="rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500">
                         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
-                    <input v-model="form.name" class="sm:col-span-3 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="اسم الصنف" />
-                    <input v-model="form.external_sku" class="sm:col-span-2 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-xs font-mono focus:border-amber-500 focus:ring-amber-500" placeholder="رمز SKU (محاسبة)" dir="ltr" title="رمز المادة في برنامج المحاسبة (الأمين / البيان) لخصم المخزون" />
-                    <input v-model="form.price" class="sm:col-span-2 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="السعر الفعلي" dir="ltr" />
-                    <input v-model="form.compare_at_price" class="sm:col-span-3 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="قبل الخصم (مشطوب اختياري)" dir="ltr" title="اتركه فارغاً إذا لم يكن عليه عرض — يجب أن يكون أكبر من السعر الفعلي" />
+                    <input v-model="form.name" :class="isMiniCoffee ? 'sm:col-span-6' : 'sm:col-span-3'" class="rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="اسم الصنف" />
+                    <input v-if="!isMiniCoffee" v-model="form.external_sku" class="sm:col-span-2 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-xs font-mono focus:border-amber-500 focus:ring-amber-500" placeholder="رمز SKU (محاسبة)" dir="ltr" title="رمز المادة في برنامج المحاسبة (الأمين / البيان) لخصم المخزون" />
+                    <input v-model="form.price" :class="isMiniCoffee ? 'sm:col-span-3' : 'sm:col-span-2'" class="rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="السعر الفعلي" dir="ltr" />
+                    <input v-if="!isMiniCoffee" v-model="form.compare_at_price" class="sm:col-span-3 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-sm focus:border-amber-500 focus:ring-amber-500" placeholder="قبل الخصم (مشطوب اختياري)" dir="ltr" title="اتركه فارغاً إذا لم يكن عليه عرض — يجب أن يكون أكبر من السعر الفعلي" />
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                     <textarea v-model="form.description" class="flex-1 rounded-xl border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white text-base sm:text-sm focus:border-amber-500 focus:ring-amber-500" rows="1" placeholder="مواصفات الصنف ومكوناته (اختياري)"></textarea>
@@ -180,6 +182,7 @@ onMounted(load);
                                 @change="updateItem(item, 'name', ($event.target as HTMLInputElement).value)"
                             />
                             <input
+                                v-if="!isMiniCoffee"
                                 :value="item.external_sku ?? ''"
                                 class="w-24 rounded-lg border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 text-stone-900 dark:text-white text-xs px-2.5 py-1.5 focus:border-amber-500 focus:ring-amber-500 font-mono text-center"
                                 dir="ltr"
@@ -194,7 +197,7 @@ onMounted(load);
                                 title="السعر الفعلي"
                                 @change="updateItem(item, 'price', ($event.target as HTMLInputElement).value)"
                             />
-                            <div class="flex items-center gap-1.5">
+                            <div v-if="!isMiniCoffee" class="flex items-center gap-1.5">
                                 <input
                                     :value="item.compare_at_price ?? ''"
                                     class="w-28 rounded-lg border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 text-stone-900 dark:text-white text-xs px-2.5 py-1.5 focus:border-amber-500 focus:ring-amber-500"
