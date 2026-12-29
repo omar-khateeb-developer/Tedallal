@@ -462,7 +462,7 @@ onUnmounted(stopWaPolling);
                             <input id="mini-coffee-seat-fee" v-model="form.mini_coffee_seat_fee" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white" />
                         </div>
                         <div>
-                            <label for="mini-coffee-hourly-fee" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">رسوم الجلوس لكل ساعة</label>
+                            <label for="mini-coffee-hourly-fee" class="mb-1 block text-sm font-bold text-amber-950 dark:text-amber-200">تدفئة - رسوم الجلوس لكل ساعة</label>
                             <input id="mini-coffee-hourly-fee" v-model="form.mini_coffee_hourly_fee" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-white" />
                         </div>
                     </div>
