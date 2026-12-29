@@ -128,4 +128,51 @@ class MenuItemFlavorsTest extends TestCase
             ->assertSee('النكهة: برتقال')
             ->assertSee('النكهة: مانجو');
     }
+
+    public function test_customer_can_batch_add_multiple_flavors_in_one_request(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $restaurant = Restaurant::findOrFail($admin->restaurant_id);
+        $category = MenuCategory::where('restaurant_id', $restaurant->id)->firstOrFail();
+        $table = RestaurantTable::where('restaurant_id', $restaurant->id)->firstOrFail();
+
+        $barbican = MenuItem::create([
+            'restaurant_id' => $restaurant->id,
+            'category_id' => $category->id,
+            'name' => 'باربيكا',
+            'price' => 150.00,
+            'flavors' => ['رمان', 'توت', 'أناناس', 'فريز', 'ليمون'],
+            'is_available' => true,
+            'is_active' => true,
+        ]);
+
+        $session = app(TableSessionService::class)->resolveOrCreate($table);
+        $headers = ['X-Session-Token' => $session->session_token];
+
+        // Reject if any flavor in batch is invalid
+        $this->withHeaders($headers)->postJson('/api/public/cart/items', [
+            'menu_item_id' => $barbican->id,
+            'selections' => [
+                ['selected_flavor' => 'رمان', 'quantity' => 2],
+                ['selected_flavor' => 'نكهة وهمية', 'quantity' => 1],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors(['selections']);
+
+        // Add 2 رمان + 1 توت + 1 ليمون atomically
+        $batchRes = $this->withHeaders($headers)->postJson('/api/public/cart/items', [
+            'menu_item_id' => $barbican->id,
+            'note' => 'بدون ثلج',
+            'selections' => [
+                ['selected_flavor' => 'رمان', 'quantity' => 2],
+                ['selected_flavor' => 'توت', 'quantity' => 1],
+                ['selected_flavor' => 'ليمون', 'quantity' => 1],
+            ],
+        ])->assertCreated();
+
+        $this->assertCount(3, $batchRes->json('data'));
+
+        $cartRes = $this->withHeaders($headers)->getJson('/api/public/cart')->assertOk();
+        $this->assertSame(4, $cartRes->json('data.count'));
+        $this->assertSame('600.00', $cartRes->json('data.subtotal'));
+    }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CartDrawer from '@/Components/Customer/CartDrawer.vue';
+import FlavorDropdownPanel, { type FlavorSelection } from '@/Components/Customer/FlavorDropdownPanel.vue';
 import CustomerLayout from '@/Layouts/CustomerLayout.vue';
 import { router, Head } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -179,6 +180,34 @@ const searchQuery = ref('');
 
 // خريطة لتتبع الأصناف المضافة في السلة وكمياتها لعرضها مباشرة على البطاقة
 const cartItemsByMenuItemId = ref<Record<number, { id: number; quantity: number; note: string | null; linesCount: number }>>({});
+const expandedFlavorItemId = ref<number | null>(null);
+const pendingFlavorsByItemId = ref<Record<number, Record<string, number>>>({});
+
+function toggleFlavorDropdown(itemId: number) {
+    expandedFlavorItemId.value = expandedFlavorItemId.value === itemId ? null : itemId;
+    triggerHaptic('light');
+}
+
+function getPendingFlavors(itemId: number): Record<string, number> {
+    return pendingFlavorsByItemId.value[itemId] ?? {};
+}
+
+function updatePendingFlavors(itemId: number, next: Record<string, number>) {
+    pendingFlavorsByItemId.value = {
+        ...pendingFlavorsByItemId.value,
+        [itemId]: next,
+    };
+}
+
+function pendingFlavorCount(itemId: number): number {
+    return Object.values(getPendingFlavors(itemId)).reduce((sum, q) => sum + (q > 0 ? q : 0), 0);
+}
+
+function pendingFlavorSummary(itemId: number): string {
+    const entries = Object.entries(getPendingFlavors(itemId)).filter(([, q]) => q > 0);
+    if (entries.length === 0) return 'اختر النكهات والكميات';
+    return entries.map(([flavor, q]) => `${q}× ${flavor}`).join('، ');
+}
 const updatingItemIds = ref<Set<number>>(new Set());
 
 // حالات التأثيرات الحركية والتنبيه العائم السلس
@@ -342,21 +371,31 @@ function openAddModal(item: MenuItem) {
 }
 
 // تأكيد الإضافة من نافذة تفاصيل الصنف والملاحظات
-async function confirmAdd(payload: { quantity: number; note: string | null; selected_flavor: string | null }) {
+async function confirmAdd(payload: { quantity: number; note: string | null; selections?: FlavorSelection[] }) {
     if (!selectedItem.value) return;
     const item = selectedItem.value;
     adding.value = true;
     errorMessage.value = '';
     try {
-        await axios.post('/api/public/cart/items', {
-            menu_item_id: item.id,
-            quantity: payload.quantity,
-            note: payload.note,
-            selected_flavor: payload.selected_flavor,
-        });
-        selectedItem.value = null;
-        await refreshCartSummary();
-        showAddFeedback(payload.selected_flavor ? `${item.name} (${payload.selected_flavor})` : item.name);
+        if (payload.selections && payload.selections.length > 0) {
+            await axios.post('/api/public/cart/items', {
+                menu_item_id: item.id,
+                note: payload.note,
+                selections: payload.selections,
+            });
+            selectedItem.value = null;
+            await refreshCartSummary();
+            showAddFeedback(`${payload.quantity}× ${item.name}`);
+        } else {
+            await axios.post('/api/public/cart/items', {
+                menu_item_id: item.id,
+                quantity: payload.quantity,
+                note: payload.note,
+            });
+            selectedItem.value = null;
+            await refreshCartSummary();
+            showAddFeedback(item.name);
+        }
         triggerHaptic('success');
         // تجربة مستخدم عصرية: نبقي السلة عائمة دون حجب الشاشة بالنافذة الكبيرة
     } catch (e: any) {
@@ -367,6 +406,31 @@ async function confirmAdd(payload: { quantity: number; note: string | null; sele
         }
     } finally {
         adding.value = false;
+    }
+}
+
+// إضافة عدة نكهات مباشرة من القائمة المنسدلة على البطاقة (النموذج F)
+async function submitFlavorSelections(item: MenuItem, selections: FlavorSelection[]) {
+    if (selections.length === 0 || updatingItemIds.value.has(item.id)) return;
+    updatingItemIds.value.add(item.id);
+    errorMessage.value = '';
+    try {
+        await axios.post('/api/public/cart/items', {
+            menu_item_id: item.id,
+            selections,
+        });
+        const totalQty = selections.reduce((sum, s) => sum + s.quantity, 0);
+        const nextPending = { ...pendingFlavorsByItemId.value };
+        delete nextPending[item.id];
+        pendingFlavorsByItemId.value = nextPending;
+        expandedFlavorItemId.value = null;
+        await refreshCartSummary();
+        showAddFeedback(`${totalQty}× ${item.name}`);
+        triggerHaptic('success');
+    } catch (e: any) {
+        errorMessage.value = e.response?.data?.message || 'تعذر إضافة النكهات المختارة.';
+    } finally {
+        updatingItemIds.value.delete(item.id);
     }
 }
 
@@ -1124,7 +1188,10 @@ onUnmounted(() => {
                 <article
                     v-for="(item, idx) in visibleItems"
                     :key="'grid-' + item.id"
-                    class="group flex flex-col rounded-2xl bg-white dark:bg-[#0a0f1d] overflow-hidden shadow-2xs ring-1 ring-stone-100/90 dark:ring-slate-800/80 hover:shadow-lg hover:dark:ring-amber-500/40 transition-all duration-200 cursor-pointer"
+                    :class="[
+                        'group flex flex-col rounded-2xl bg-white dark:bg-[#0a0f1d] overflow-hidden shadow-2xs ring-1 ring-stone-100/90 dark:ring-slate-800/80 hover:shadow-lg hover:dark:ring-amber-500/40 transition-all duration-200 cursor-pointer',
+                        hasFlavors(item) && expandedFlavorItemId === item.id ? 'col-span-2 ring-2 ring-amber-500/60' : ''
+                    ]"
                     @click="openAddModal(item)"
                 >
                     <!-- صورة الصنف مع شارة تذوق Restoria الفاخرة -->
@@ -1199,10 +1266,27 @@ onUnmounted(() => {
                                 </p>
                             </div>
 
-                            <!-- أزرار الإضافة السريعة -->
+                            <!-- أزرار الإضافة السريعة أو زر القائمة المنسدلة للنكهات -->
                             <div @click.stop>
+                                <button
+                                    v-if="hasFlavors(item)"
+                                    type="button"
+                                    class="inline-flex items-center gap-1 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition cursor-pointer"
+                                    @click="toggleFlavorDropdown(item.id)"
+                                >
+                                    <span class="truncate max-w-[92px]">
+                                        {{ pendingFlavorCount(item.id) > 0 ? pendingFlavorSummary(item.id) : 'النكهات' }}
+                                    </span>
+                                    <span
+                                        v-if="pendingFlavorCount(item.id) > 0"
+                                        class="rounded-full bg-amber-600 text-white px-1.5 py-0.2 text-[10px] font-black font-mono"
+                                    >
+                                        {{ pendingFlavorCount(item.id) }}
+                                    </span>
+                                    <span>{{ expandedFlavorItemId === item.id ? '▴' : '▾' }}</span>
+                                </button>
                                 <div
-                                    v-if="cartItemsByMenuItemId[item.id]"
+                                    v-else-if="cartItemsByMenuItemId[item.id]"
                                     class="flex items-center gap-1 bg-amber-50 dark:bg-amber-950/50 border border-amber-200/90 dark:border-amber-700/60 rounded-full p-0.5 shadow-2xs"
                                 >
                                     <button
@@ -1242,6 +1326,18 @@ onUnmounted(() => {
                                 </button>
                             </div>
                         </div>
+
+                        <div v-if="hasFlavors(item) && expandedFlavorItemId === item.id" class="mt-2.5">
+                            <FlavorDropdownPanel
+                                :flavors="item.flavors!"
+                                :unit-price="item.price"
+                                :currency="restaurant.currency"
+                                :model-value="getPendingFlavors(item.id)"
+                                :loading="updatingItemIds.has(item.id)"
+                                @update:model-value="updatePendingFlavors(item.id, $event)"
+                                @submit="submitFlavorSelections(item, $event)"
+                            />
+                        </div>
                     </div>
                 </article>
             </template>
@@ -1251,9 +1347,10 @@ onUnmounted(() => {
                 <article
                     v-for="(item, idx) in visibleItems"
                     :key="'list-' + item.id"
-                    class="group flex gap-4 rounded-2xl bg-white dark:bg-[#0a0f1d] p-3.5 shadow-2xs ring-1 ring-stone-100/90 dark:ring-slate-800/80 hover:shadow-md hover:dark:ring-amber-500/40 transition-all duration-200 cursor-pointer"
+                    class="group flex flex-col gap-3 rounded-2xl bg-white dark:bg-[#0a0f1d] p-3.5 shadow-2xs ring-1 ring-stone-100/90 dark:ring-slate-800/80 hover:shadow-md hover:dark:ring-amber-500/40 transition-all duration-200 cursor-pointer"
                     @click="openAddModal(item)"
                 >
+                    <div class="flex gap-4">
                     <!-- صورة الصنف -->
                     <div class="shrink-0 relative">
                         <div class="h-24 w-24 rounded-xl overflow-hidden shadow-2xs border border-stone-100 dark:border-slate-800 flex items-center justify-center bg-gradient-to-br from-amber-50 to-stone-100 dark:from-slate-900 dark:to-[#070709]">
@@ -1328,10 +1425,27 @@ onUnmounted(() => {
                                 </span>
                             </div>
 
-                            <!-- أزرار الإضافة السريعة أو العداد المباشر في البطاقة -->
+                            <!-- أزرار الإضافة السريعة أو القائمة المنسدلة للنكهات -->
                             <div @click.stop>
+                                <button
+                                    v-if="hasFlavors(item)"
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition cursor-pointer"
+                                    @click="toggleFlavorDropdown(item.id)"
+                                >
+                                    <span class="truncate max-w-[140px]">
+                                        {{ pendingFlavorSummary(item.id) }}
+                                    </span>
+                                    <span
+                                        v-if="pendingFlavorCount(item.id) > 0"
+                                        class="rounded-full bg-amber-600 text-white px-1.5 py-0.2 text-[10px] font-black font-mono"
+                                    >
+                                        {{ pendingFlavorCount(item.id) }}
+                                    </span>
+                                    <span>{{ expandedFlavorItemId === item.id ? '▴' : '▾' }}</span>
+                                </button>
                                 <div
-                                    v-if="cartItemsByMenuItemId[item.id]"
+                                    v-else-if="cartItemsByMenuItemId[item.id]"
                                     class="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-700/60 rounded-full p-0.5 shadow-2xs"
                                 >
                                     <button
@@ -1375,6 +1489,18 @@ onUnmounted(() => {
                             </div>
                         </div>
                     </div>
+                    </div>
+
+                    <FlavorDropdownPanel
+                        v-if="hasFlavors(item) && expandedFlavorItemId === item.id"
+                        :flavors="item.flavors!"
+                        :unit-price="item.price"
+                        :currency="restaurant.currency"
+                        :model-value="getPendingFlavors(item.id)"
+                        :loading="updatingItemIds.has(item.id)"
+                        @update:model-value="updatePendingFlavors(item.id, $event)"
+                        @submit="submitFlavorSelections(item, $event)"
+                    />
                 </article>
             </template>
 

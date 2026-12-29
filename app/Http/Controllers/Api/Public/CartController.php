@@ -38,6 +38,9 @@ class CartController extends ApiController
             'quantity' => ['sometimes', 'integer', 'min:1', 'max:99'],
             'note' => ['nullable', 'string', 'max:500'],
             'selected_flavor' => ['nullable', 'string', 'max:80'],
+            'selections' => ['sometimes', 'array', 'min:1', 'max:30'],
+            'selections.*.selected_flavor' => ['required_with:selections', 'string', 'max:80'],
+            'selections.*.quantity' => ['required_with:selections', 'integer', 'min:1', 'max:99'],
         ]);
 
         $session = ValidateTableSession::sessionFrom($request);
@@ -59,6 +62,17 @@ class CartController extends ApiController
 
         if (! $menuItem->isOrderable()) {
             return $this->error('عذراً، هذا الصنف غير متوفر حالياً.', 422);
+        }
+
+        if (! empty($validated['selections'])) {
+            $addedItems = $this->cartService->addMultipleFlavors(
+                $session,
+                $menuItem,
+                $validated['selections'],
+                $validated['note'] ?? null,
+            );
+
+            return $this->success(CartItemResource::collection($addedItems), 201);
         }
 
         $cartItem = $this->cartService->addItem(
