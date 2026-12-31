@@ -14,9 +14,11 @@ const props = withDefaults(defineProps<{
     modelValue: Record<string, number>;
     loading?: boolean;
     showFooter?: boolean;
+    hidePrices?: boolean;
 }>(), {
     loading: false,
     showFooter: true,
+    hidePrices: false,
 });
 
 const emit = defineEmits<{
@@ -74,7 +76,7 @@ function lineMoney(qty: number): string {
                 <div class="min-w-0 flex items-center gap-1.5">
                     <span class="text-xs sm:text-sm font-bold text-stone-800 dark:text-slate-100 truncate">{{ flavor }}</span>
                     <span
-                        v-if="(modelValue[flavor] ?? 0) > 0"
+                        v-if="!hidePrices && (modelValue[flavor] ?? 0) > 0"
                         class="text-[11px] font-bold text-amber-700 dark:text-amber-400 whitespace-nowrap"
                     >
                         ({{ lineMoney(modelValue[flavor]) }} {{ currency }})
@@ -116,7 +118,7 @@ function lineMoney(qty: number): string {
             <div class="text-xs text-stone-600 dark:text-slate-300 min-w-0 truncate">
                 <span>المجموع:</span>
                 <strong class="mr-1 font-black text-stone-900 dark:text-white">
-                    {{ totalQuantity }} {{ totalQuantity === 1 ? 'قطعة' : 'قطع' }} • {{ totalMoney }} {{ currency }}
+                    {{ totalQuantity }} {{ totalQuantity === 1 ? 'قطعة' : 'قطع' }}<template v-if="!hidePrices"> • {{ totalMoney }} {{ currency }}</template>
                 </strong>
             </div>
             <button

@@ -41,6 +41,7 @@ const props = defineProps<{
         currency: string;
         type?: string;
         payment_mode?: 'prepaid' | 'postpaid';
+        hide_item_prices?: boolean;
         mini_coffee_session_fees?: { seat_fee?: string; hourly_fee?: string };
         windows_count?: number;
         navbar_image?: string | null;
@@ -164,7 +165,8 @@ const submitting = ref(false);
 const isTakeawayPoint = computed(() => props.table?.table_type === 'takeaway');
 const isPrepaid = computed(() => props.restaurant.payment_mode === 'prepaid'
     || (props.restaurant.type === 'prepaid' && !props.restaurant.payment_mode));
-const miniCoffeeFeesVisible = computed(() => props.restaurant.type === 'mini_coffee' && (
+const hideItemPrices = computed(() => Boolean(props.restaurant.hide_item_prices));
+const miniCoffeeFeesVisible = computed(() => !hideItemPrices.value && props.restaurant.type === 'mini_coffee' && (
     Number(props.restaurant.mini_coffee_session_fees?.seat_fee ?? 0) > 0
     || Number(props.restaurant.mini_coffee_session_fees?.hourly_fee ?? 0) > 0
 ));
@@ -1051,8 +1053,11 @@ onUnmounted(() => {
                             {{ item.name }}
                         </h3>
                         <div class="mt-2 flex items-center justify-between gap-1.5">
-                            <span class="text-xs font-black text-amber-700 dark:text-amber-400 truncate">
+                            <span v-if="!hideItemPrices" class="text-xs font-black text-amber-700 dark:text-amber-400 truncate">
                                 {{ formatPrice(item.price) }}
+                            </span>
+                            <span v-else class="text-[11px] font-semibold text-stone-400 dark:text-slate-500">
+                                اضغط للاختيار
                             </span>
                             <div @click.stop>
                                 <div
@@ -1254,7 +1259,7 @@ onUnmounted(() => {
                         </div>
 
                         <div class="flex items-center justify-between mt-3 pt-2 border-t border-stone-100 dark:border-slate-800/60 gap-2">
-                            <div class="flex flex-col leading-tight min-w-0">
+                            <div v-if="!hideItemPrices" class="flex flex-col leading-tight min-w-0">
                                 <span
                                     v-if="getOfferInfo(item).hasOffer && item.compare_at_price"
                                     class="text-[11px] line-through text-stone-400 dark:text-slate-500 font-semibold truncate"
@@ -1265,6 +1270,9 @@ onUnmounted(() => {
                                     {{ formatPrice(item.price) }}
                                 </p>
                             </div>
+                            <span v-else class="text-[11px] font-semibold text-stone-400 dark:text-slate-500">
+                                متاح للطلب
+                            </span>
 
                             <!-- أزرار الإضافة السريعة أو زر القائمة المنسدلة للنكهات -->
                             <div @click.stop>
@@ -1334,6 +1342,7 @@ onUnmounted(() => {
                                 :currency="restaurant.currency"
                                 :model-value="getPendingFlavors(item.id)"
                                 :loading="updatingItemIds.has(item.id)"
+                                :hide-prices="hideItemPrices"
                                 @update:model-value="updatePendingFlavors(item.id, $event)"
                                 @submit="submitFlavorSelections(item, $event)"
                             />
@@ -1413,7 +1422,7 @@ onUnmounted(() => {
                         </div>
 
                         <div class="flex items-center justify-between mt-2 pt-1 border-t border-stone-50 dark:border-slate-800/60 gap-2">
-                            <div class="flex items-baseline gap-2 flex-wrap">
+                            <div v-if="!hideItemPrices" class="flex items-baseline gap-2 flex-wrap">
                                 <p class="font-black text-amber-700 dark:text-amber-400 text-sm sm:text-base">
                                     {{ formatPrice(item.price) }}
                                 </p>
@@ -1424,6 +1433,9 @@ onUnmounted(() => {
                                     {{ formatPrice(item.compare_at_price) }}
                                 </span>
                             </div>
+                            <span v-else class="text-xs font-semibold text-stone-400 dark:text-slate-500">
+                                متاح للطلب
+                            </span>
 
                             <!-- أزرار الإضافة السريعة أو القائمة المنسدلة للنكهات -->
                             <div @click.stop>
@@ -1498,6 +1510,7 @@ onUnmounted(() => {
                         :currency="restaurant.currency"
                         :model-value="getPendingFlavors(item.id)"
                         :loading="updatingItemIds.has(item.id)"
+                        :hide-prices="hideItemPrices"
                         @update:model-value="updatePendingFlavors(item.id, $event)"
                         @submit="submitFlavorSelections(item, $event)"
                     />
@@ -1577,8 +1590,11 @@ onUnmounted(() => {
 
                     <!-- السعر الإجمالي وسهم التوسيع -->
                     <div class="flex items-center gap-2 bg-white/10 px-3.5 py-2 rounded-xl border border-white/10">
-                        <span class="font-black text-sm sm:text-base text-amber-400">
+                        <span v-if="!hideItemPrices" class="font-black text-sm sm:text-base text-amber-400">
                             {{ formatPrice(cartSubtotal) }}
+                        </span>
+                        <span v-else class="font-black text-xs sm:text-sm text-amber-400">
+                            تأكيد
                         </span>
                         <svg class="h-4 w-4 text-stone-300 transition-transform group-hover:-translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
@@ -1592,6 +1608,7 @@ onUnmounted(() => {
             :item="selectedItem"
             :currency="restaurant.currency"
             :loading="adding"
+            :hide-prices="hideItemPrices"
             @close="selectedItem = null"
             @confirm="confirmAdd"
         />
@@ -1604,6 +1621,7 @@ onUnmounted(() => {
             :is-takeaway-point="isTakeawayPoint"
             :initial-promo-code="promoCode"
             :submitting="submitting"
+            :hide-prices="hideItemPrices"
             @submit-order="handleDirectOrderSubmit"
             @updated="refreshCartSummary"
             @checkout="openCheckout"
@@ -1620,6 +1638,7 @@ onUnmounted(() => {
             :loading="submitting"
             :is-prepaid="isPrepaid"
             :is-takeaway-point="isTakeawayPoint"
+            :hide-prices="hideItemPrices"
             @close="checkoutOpen = false"
             @confirm="submitOrder"
         />
@@ -1629,6 +1648,7 @@ onUnmounted(() => {
             :restaurant-name="restaurant.name"
             :currency="restaurant.currency"
             :has-cart-bar="cartCount > 0 && !cartOpen && !checkoutOpen"
+            :hide-prices="hideItemPrices"
             @item-added="refreshCartSummary"
         />
 

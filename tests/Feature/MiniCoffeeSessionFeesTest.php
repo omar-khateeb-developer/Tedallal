@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Enums\SessionStatus;
 use App\Models\CartItem;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
 use App\Models\User;
 use App\Services\OrderCreationService;
+use App\Services\OrderStatusTransitionService;
 use App\Services\TableSessionService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,5 +133,115 @@ class MiniCoffeeSessionFeesTest extends TestCase
         $this->actingAs($otherAdmin)
             ->get("/admin/table-sessions/{$session->id}/print")
             ->assertNotFound();
+    }
+
+    public function test_cashier_can_list_active_sessions_and_close_heating_session_after_served_prepaid_order(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $cashier = User::where('email', 'cashier@bait-alsham.test')->firstOrFail();
+        $cashier->givePermissionTo('manage_orders');
+        $restaurant = Restaurant::findOrFail($admin->restaurant_id);
+
+        $restaurant->update([
+            'type' => 'mini_coffee',
+            'features' => array_merge($restaurant->features ?? [], [
+                'mini_coffee_payment_mode' => 'prepaid',
+                'mini_coffee_seat_fee' => '0',
+                'mini_coffee_hourly_fee' => '120',
+                'mini_coffee_session_end_method' => 'cashier_close',
+            ]),
+        ]);
+
+        $table = RestaurantTable::where('restaurant_id', $restaurant->id)->firstOrFail();
+        $session = app(TableSessionService::class)->resolveOrCreate($table);
+        $menuItem = MenuItem::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('is_available', true)
+            ->firstOrFail();
+
+        CartItem::create([
+            'table_session_id' => $session->id,
+            'menu_item_id' => $menuItem->id,
+            'quantity' => 1,
+        ]);
+
+        $order = app(OrderCreationService::class)->createFromCart($session);
+        $session->refresh();
+        $this->assertNotNull($session->billing_started_at);
+
+        // Progress order through prepaid flow to Served
+        $transitionService = app(OrderStatusTransitionService::class);
+        $transitionService->transition($order, OrderStatus::Accepted, $cashier);
+        $transitionService->transition($order->fresh(), OrderStatus::Preparing, $admin);
+        $transitionService->transition($order->fresh(), OrderStatus::Ready, $admin);
+        $transitionService->transition($order->fresh(), OrderStatus::Served, $cashier);
+
+        // Session MUST stay active in mini_coffee so heating duration continues until cashier closes session
+        $session->refresh();
+        $this->assertSame(SessionStatus::Active, $session->status);
+
+        // Simulate 45 minutes elapsed -> heating fee = 120 * 45/60 = 90.00
+        $session->forceFill(['billing_started_at' => now()->subMinutes(45)])->save();
+
+        $activeRes = $this->actingAs($cashier)
+            ->getJson('/api/admin/orders/active-sessions')
+            ->assertOk();
+
+        $row = collect($activeRes->json('data'))->firstWhere('id', $session->id);
+        $this->assertNotNull($row);
+        $this->assertTrue($row['can_close']);
+        $this->assertGreaterThanOrEqual(45, $row['elapsed_minutes']);
+        $this->assertSame('90.00', $row['estimated_hourly_fee']);
+
+        $closeRes = $this->actingAs($cashier)
+            ->postJson("/api/admin/orders/tables/{$table->id}/close-session", [
+                'occupied_seats' => 1,
+                'payment_confirmed' => true,
+            ])
+            ->assertOk();
+
+        $this->assertSame('90.00', $closeRes->json('data.session_fee_total'));
+        $this->assertSame(SessionStatus::Closed, $session->fresh()->status);
+
+        $this->actingAs($cashier)
+            ->get("/admin/table-sessions/{$session->id}/print")
+            ->assertOk()
+            ->assertSee('تدفئة ومدة الجلوس');
+    }
+
+    public function test_takeaway_order_in_mini_coffee_does_not_start_heating_fee(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $restaurant = Restaurant::findOrFail($admin->restaurant_id);
+        $restaurant->update([
+            'type' => 'mini_coffee',
+            'features' => array_merge($restaurant->features ?? [], [
+                'mini_coffee_seat_fee' => '100',
+                'mini_coffee_hourly_fee' => '200',
+            ]),
+        ]);
+
+        $takeawayTable = RestaurantTable::create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'نقطة سفري',
+            'public_token' => 'takeaway-mini-test-token',
+            'status' => 'active',
+            'table_type' => RestaurantTable::TYPE_TAKEAWAY,
+        ]);
+
+        $session = app(TableSessionService::class)->resolveOrCreate($takeawayTable);
+        $menuItem = MenuItem::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('is_available', true)
+            ->firstOrFail();
+
+        CartItem::create([
+            'table_session_id' => $session->id,
+            'menu_item_id' => $menuItem->id,
+            'quantity' => 1,
+        ]);
+
+        app(OrderCreationService::class)->createFromCart($session, null, null, 'takeaway');
+        $this->assertNull($session->fresh()->billing_started_at);
     }
 }

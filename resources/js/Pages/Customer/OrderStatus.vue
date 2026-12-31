@@ -16,6 +16,7 @@ const props = defineProps<{
         currency: string;
         type?: string;
         payment_mode?: 'prepaid' | 'postpaid';
+        hide_item_prices?: boolean;
         has_offers_feature?: boolean;
         mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
         navbar_image?: string | null;
@@ -86,9 +87,11 @@ function shareOrderOnWhatsApp() {
         ? '\n📋 أصناف الطلب:\n' + order.value.items.map(i => `• ${i.quantity}x ${i.item_name_snapshot}${i.selected_flavor ? ` (${i.selected_flavor})` : ''}`).join('\n')
         : '';
     const tableText = props.table?.name ? ` (طاولة ${props.table.name})` : '';
+    const totalLine = props.restaurant.hide_item_prices ? '' : `• المبلغ الإجمالي: ${formatPrice(order.value.total)}\n`;
     const text = `فاتورة وتتبع طلب #${props.orderNumber}${tableText} من ${props.restaurant.name} 🍽️\n` +
         `• الحالة: ${order.value.status_label}\n` +
-        `• المبلغ الإجمالي: ${formatPrice(order.value.total)}${itemsText}\n\n` +
+        totalLine +
+        (itemsText ? `${itemsText}\n\n` : '\n') +
         `🔗 رابط تتبع الفاتورة والطلب لحظياً:\n${url}\n\n` +
         `⚡ Powered by: www.tedallal.tech`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
@@ -415,7 +418,7 @@ const currentStepIndex = computed(() => {
                                 <span class="flex h-6 w-6 items-center justify-center rounded-md bg-stone-100 dark:bg-slate-800 font-bold text-stone-600 dark:text-slate-300">{{ item.quantity }}</span>
                                 <span class="font-medium text-stone-800 dark:text-slate-200">{{ item.item_name_snapshot }}</span>
                             </div>
-                            <span class="font-semibold text-stone-600 dark:text-slate-300">{{ formatPrice(item.subtotal) }}</span>
+                            <span v-if="!restaurant.hide_item_prices" class="font-semibold text-stone-600 dark:text-slate-300">{{ formatPrice(item.subtotal) }}</span>
                         </div>
                         <div v-if="item.selected_flavor" class="mr-9 mt-1 text-xs text-amber-800 dark:text-amber-300 font-bold">
                             ↳ النكهة: {{ item.selected_flavor }}
@@ -432,7 +435,7 @@ const currentStepIndex = computed(() => {
                     <p class="font-medium text-stone-700 dark:text-slate-300 whitespace-pre-wrap">{{ order.customer_note }}</p>
                 </div>
 
-                <div class="mt-4 rounded-2xl bg-stone-50 dark:bg-slate-900 p-4 border border-stone-100 dark:border-slate-800 space-y-2">
+                <div v-if="!restaurant.hide_item_prices" class="mt-4 rounded-2xl bg-stone-50 dark:bg-slate-900 p-4 border border-stone-100 dark:border-slate-800 space-y-2">
                     <template v-if="parseFloat(String(order.discount_amount || '0')) > 0">
                         <div class="flex justify-between text-xs text-stone-500 dark:text-slate-400">
                             <span>المجموع قبل الخصم</span>

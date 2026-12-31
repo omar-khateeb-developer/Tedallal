@@ -17,6 +17,7 @@ const restaurant = ref<{
     currency: string;
     auto_print_on_ready?: boolean;
     auto_print_trigger?: 'off' | 'on_ready' | 'on_served';
+    hide_item_prices?: boolean;
     has_offers_feature?: boolean;
     mini_coffee_wheel_access?: 'customer_page' | 'invoice_qr' | 'both';
     mini_coffee_payment_mode?: 'prepaid' | 'postpaid';
@@ -33,6 +34,7 @@ const form = ref({
     windows_count: 1,
     auto_print_on_ready: false,
     auto_print_trigger: 'off' as 'off' | 'on_ready' | 'on_served',
+    hide_item_prices: false,
     mini_coffee_wheel_access: 'customer_page' as 'customer_page' | 'invoice_qr' | 'both',
     mini_coffee_payment_mode: 'postpaid' as 'prepaid' | 'postpaid',
     mini_coffee_seat_fee: '0',
@@ -256,6 +258,7 @@ async function load() {
         windows_count: data.data.windows_count ?? 1,
         auto_print_on_ready: !!data.data.auto_print_on_ready,
         auto_print_trigger: data.data.auto_print_trigger || (data.data.auto_print_on_ready ? 'on_ready' : 'off'),
+        hide_item_prices: !!data.data.hide_item_prices,
         mini_coffee_wheel_access: data.data.mini_coffee_wheel_access || 'customer_page',
         mini_coffee_payment_mode: data.data.mini_coffee_payment_mode || 'postpaid',
         mini_coffee_seat_fee: String(data.data.mini_coffee_seat_fee ?? '0'),
@@ -290,6 +293,7 @@ async function save() {
         formData.append('currency', form.value.currency);
         formData.append('auto_print_trigger', form.value.auto_print_trigger);
         formData.append('auto_print_on_ready', form.value.auto_print_trigger === 'on_ready' ? '1' : '0');
+        formData.append('hide_item_prices', form.value.hide_item_prices ? '1' : '0');
         if (restaurant.value?.type === 'mini_coffee') {
             formData.append('mini_coffee_wheel_access', form.value.mini_coffee_wheel_access);
             formData.append('mini_coffee_payment_mode', form.value.mini_coffee_payment_mode);
@@ -446,6 +450,19 @@ onUnmounted(stopWaPolling);
                         <p class="text-[11px] text-stone-500 dark:text-slate-400">يصل الطلب مباشرة للمطبخ ويتم المحاسبة بعد الانتهاء.</p>
                     </div>
                 </div>
+
+                <label for="hide-item-prices" class="flex items-start gap-3 rounded-xl border border-stone-200 dark:border-slate-800 bg-stone-50/80 dark:bg-slate-900/70 p-3.5 cursor-pointer">
+                    <input
+                        id="hide-item-prices"
+                        v-model="form.hide_item_prices"
+                        type="checkbox"
+                        class="mt-0.5 rounded border-stone-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div>
+                        <p class="text-sm font-bold text-stone-900 dark:text-white">إخفاء أسعار الأصناف من شاشة الزبون</p>
+                        <p class="text-xs text-stone-500 dark:text-slate-400 mt-0.5">يخفي أسعار الأصناف والمبالغ عن قائمة الزبون والسلة ومتابعة الطلب، مع بقائها ظاهرة في الكاشير والفواتير.</p>
+                    </div>
+                </label>
 
                 <div v-if="restaurant.type === 'mini_coffee'" class="space-y-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/30 p-4">
                     <div>

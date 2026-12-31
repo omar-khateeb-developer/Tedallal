@@ -24,6 +24,7 @@ class UpdateRestaurantSettingsRequest extends FormRequest
             'logo' => ['nullable', 'image', 'max:2048'],
             'auto_print_on_ready' => ['nullable', 'boolean'],
             'auto_print_trigger' => ['nullable', 'string', 'in:off,on_ready,on_served'],
+            'hide_item_prices' => ['sometimes', 'boolean'],
             'mini_coffee_wheel_access' => ['sometimes', 'string', 'in:customer_page,invoice_qr,both'],
             'mini_coffee_payment_mode' => ['sometimes', 'string', 'in:prepaid,postpaid'],
             'mini_coffee_seat_fee' => ['sometimes', 'numeric', 'min:0', 'max:100000000'],

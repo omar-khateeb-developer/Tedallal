@@ -118,6 +118,11 @@ class Restaurant extends Model
         return ! $this->isPrepaid();
     }
 
+    public function shouldHideItemPrices(): bool
+    {
+        return (bool) (($this->features ?? [])['hide_item_prices'] ?? false);
+    }
+
     public function isMiniCoffee(): bool
     {
         return ($this->type ?? 'postpaid') === 'mini_coffee';

@@ -104,6 +104,8 @@ Route::prefix('admin')->middleware(['auth:sanctum'])->group(function () {
 
     Route::middleware('permission:manage_orders')->group(function () {
         Route::get('orders', [AdminOrderController::class, 'index']);
+        Route::get('orders/active-sessions', [AdminTableController::class, 'activeSessions']);
+        Route::post('orders/tables/{table}/close-session', [AdminTableController::class, 'closeActiveSession']);
         Route::get('orders/{order}', [AdminOrderController::class, 'show']);
         Route::patch('orders/{order}/status', [AdminOrderController::class, 'updateStatus']);
 

@@ -56,7 +56,33 @@ interface ServiceCallItem {
     created_at?: string;
 }
 
+interface ActiveSessionItem {
+    id: number;
+    table_id: number;
+    table_name: string;
+    table_capacity: number;
+    operational_stage: string;
+    started_at: string | null;
+    billing_started_at: string | null;
+    occupied_seats: number;
+    seat_fee_rate: string;
+    hourly_fee_rate: string;
+    elapsed_minutes: number;
+    estimated_seat_fee: string;
+    estimated_hourly_fee: string;
+    estimated_fee_total: string;
+    orders_count: number;
+    unfinished_orders_count: number;
+    orders_total: string;
+    orders_unpaid_total: string;
+    grand_estimated_total: string;
+    can_close: boolean;
+    is_mini_coffee: boolean;
+    session_end_method: 'final_payment' | 'cashier_close';
+}
+
 const orders = ref<Order[]>([]);
+const activeSessions = ref<ActiveSessionItem[]>([]);
 const serviceCalls = ref<ServiceCallItem[]>([]);
 const attendingCallIds = ref<Set<number>>(new Set());
 const searchQuery = ref('');
@@ -193,6 +219,67 @@ async function loadServiceCalls() {
     } catch (_) {}
 }
 
+async function loadActiveSessions() {
+    try {
+        const { data } = await axios.get('/api/admin/orders/active-sessions');
+        activeSessions.value = data.data ?? [];
+    } catch (_) {}
+}
+
+const closingSessionModal = ref<ActiveSessionItem | null>(null);
+const closingSeats = ref(1);
+const closingPaymentConfirmed = ref(true);
+const closingSessionSubmitting = ref(false);
+
+function openCloseSessionModal(session: ActiveSessionItem) {
+    closingSessionModal.value = session;
+    closingSeats.value = Math.max(1, session.occupied_seats || 1);
+    closingPaymentConfirmed.value = session.session_end_method === 'final_payment' || !session.is_mini_coffee;
+}
+
+function closeSessionModal() {
+    if (closingSessionSubmitting.value) return;
+    closingSessionModal.value = null;
+}
+
+function liveModalSeatFee(session: ActiveSessionItem): string {
+    const rate = parseFloat(session.seat_fee_rate || '0') || 0;
+    return session.billing_started_at ? (rate * closingSeats.value).toFixed(2) : '0.00';
+}
+
+function liveModalTotalDue(session: ActiveSessionItem): string {
+    const seat = parseFloat(liveModalSeatFee(session));
+    const hourly = parseFloat(session.estimated_hourly_fee || '0') || 0;
+    const unpaid = parseFloat(session.orders_unpaid_total || '0') || 0;
+    return (seat + hourly + unpaid).toFixed(2);
+}
+
+async function confirmCloseSession() {
+    const session = closingSessionModal.value;
+    if (!session || closingSessionSubmitting.value) return;
+    closingSessionSubmitting.value = true;
+    try {
+        const payload: Record<string, unknown> = {
+            payment_confirmed: closingPaymentConfirmed.value,
+        };
+        if (session.is_mini_coffee) {
+            payload.occupied_seats = closingSeats.value;
+        }
+        const { data } = await axios.post(`/api/admin/orders/tables/${session.table_id}/close-session`, payload);
+        closingSessionModal.value = null;
+        await Promise.all([loadActiveSessions(), loadOrders()]);
+        const invoiceUrl = data.data?.invoice_url;
+        showToast('تم إنهاء الجلسة', data.data?.message || `تم إنهاء جلسة ${session.table_name} بنجاح.`, 'success');
+        if (invoiceUrl) {
+            window.open(invoiceUrl, '_blank');
+        }
+    } catch (e: any) {
+        showToast('تعذر إنهاء الجلسة', e.response?.data?.message || 'تحقق من اكتمال الطلبات النشطة أو تأكيد الدفع.', 'error');
+    } finally {
+        closingSessionSubmitting.value = false;
+    }
+}
+
 async function attendCall(call: ServiceCallItem) {
     if (attendingCallIds.value.has(call.id)) return;
     attendingCallIds.value.add(call.id);
@@ -258,20 +345,34 @@ function formatReceiptTime(isoStr?: string | null): string {
 }
 
 function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && showReceiptModal.value) {
-        closeReceiptModal();
+    if (e.key === 'Escape') {
+        if (closingSessionModal.value) {
+            closeSessionModal();
+        } else if (showReceiptModal.value) {
+            closeReceiptModal();
+        }
     }
 }
+
+let sessionRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
     if (typeof window !== 'undefined') {
         window.addEventListener('keydown', onKeyDown);
+        sessionRefreshTimer = setInterval(() => {
+            if (document.visibilityState === 'visible' && activeSessions.value.some(s => s.is_mini_coffee && s.billing_started_at)) {
+                void loadActiveSessions();
+            }
+        }, 30000);
     }
 });
 
 onUnmounted(() => {
     if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', onKeyDown);
+    }
+    if (sessionRefreshTimer) {
+        clearInterval(sessionRefreshTimer);
     }
 });
 
@@ -359,6 +460,8 @@ async function updateStatus(order: Order, status: string, pickupWindow?: number 
             showToast('تم إلغاء الطلب', `تم إلغاء الطلب #${order.order_number}`, 'success');
         }
 
+        void loadActiveSessions();
+
         // تشغيل الطباعة التلقائية حسب توقيت المطعم المحدد (عند الجاهزية أو عند التسليم)
         maybeAutoPrint(order.id, status, prevStatus);
     } catch (error: any) {
@@ -389,6 +492,7 @@ useRestaurantOrders(restaurantId.value, {
     onInitialLoad: () => {
         loadOrders();
         loadServiceCalls();
+        loadActiveSessions();
     },
     onOrderCreated: (newOrder) => {
         if (selectedPeriod.value === 'today') {
@@ -397,6 +501,7 @@ useRestaurantOrders(restaurantId.value, {
                 orders.value = sortOrdersNewestFirst([newOrder as Order, ...orders.value]);
             }
         }
+        void loadActiveSessions();
         playSound();
         showToast('طلب جديد', `تم استلام طلب جديد #${newOrder.order_number} ${newOrder.table ? 'من ' + newOrder.table.name : ''}`, 'success');
     },
@@ -410,9 +515,13 @@ useRestaurantOrders(restaurantId.value, {
         } else if (selectedPeriod.value === 'today') {
             orders.value = sortOrdersNewestFirst([updatedOrder as Order, ...orders.value]);
         }
+        void loadActiveSessions();
 
         // إذا وصل تحديث الحالة (مثلاً من شاشة المطبخ KDS) وكان وضع الطباعة التلقائية مطابقاً
         maybeAutoPrint(updatedOrder.id, updatedOrder.status, prevStatus);
+    },
+    onTableUpdated: () => {
+        void loadActiveSessions();
     },
     onServiceCalled: ({ service_call }) => {
         const exists = serviceCalls.value.some(c => c.id === service_call.id);
@@ -616,6 +725,61 @@ useRestaurantOrders(restaurantId.value, {
                                 {{ statusCounts[tab.key] ?? 0 }}
                             </span>
                         </button>
+                    </div>
+                </div>
+
+                <!-- الجلسات النشطة للطاولات (إنهاء الجلسة واحتساب التدفئة) -->
+                <div v-if="activeSessions.length > 0" class="rounded-2xl bg-white dark:bg-[#0a0f1d] p-4 border border-emerald-200 dark:border-emerald-800/60 shadow-xs space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <h3 class="text-sm font-black text-stone-900 dark:text-white">الجلسات النشطة للطاولات</h3>
+                            <span class="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 text-xs font-black">{{ activeSessions.length }}</span>
+                        </div>
+                        <span class="text-[11px] text-stone-500 dark:text-slate-400">يمكن للكاشير إنهاء الجلسة واحتساب رسوم التدفئة والجلوس مباشرة</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <div
+                            v-for="session in activeSessions"
+                            :key="session.id"
+                            class="rounded-xl border border-stone-200 dark:border-slate-800 bg-stone-50/80 dark:bg-slate-900/70 p-3 flex flex-col justify-between gap-2.5"
+                        >
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-black text-sm text-stone-900 dark:text-white">🪑 {{ session.table_name }}</span>
+                                    <span class="text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                                        ⏱️ {{ session.elapsed_minutes }} دقيقة
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600 dark:text-slate-300">
+                                    <span>الطلبات: <strong>{{ session.orders_count }}</strong></span>
+                                    <span v-if="parseFloat(session.orders_unpaid_total) > 0" class="text-amber-700 dark:text-amber-400 font-bold">
+                                        غير مدفوع: {{ formatMoney(session.orders_unpaid_total, authRestaurant?.currency) }}
+                                    </span>
+                                    <span v-if="session.is_mini_coffee && parseFloat(session.estimated_fee_total) > 0" class="text-orange-700 dark:text-orange-300 font-bold">
+                                        تدفئة/جلسة: {{ formatMoney(session.estimated_fee_total, authRestaurant?.currency) }}
+                                    </span>
+                                </div>
+                                <p v-if="!session.can_close" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                    ⏳ يوجد {{ session.unfinished_orders_count }} طلب قيد التنفيذ (أكمل التسليم لإنهاء الجلسة)
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                @click="openCloseSessionModal(session)"
+                                class="w-full rounded-xl px-3 py-2 text-xs font-black transition active:scale-95 cursor-pointer"
+                                :class="session.can_close
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs'
+                                    : 'bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 hover:bg-stone-300 dark:hover:bg-slate-700'"
+                            >
+                                🏁 إنهاء الجلسة{{ session.is_mini_coffee ? ' والفاتورة' : '' }}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1030,6 +1194,89 @@ useRestaurantOrders(restaurantId.value, {
                             class="py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold text-xs transition active:scale-95 cursor-pointer border border-stone-700"
                         >
                             إغلاق
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
+        <!-- نافذة إنهاء الجلسة واحتساب رسوم التدفئة للكاشير -->
+        <Teleport to="body">
+            <div
+                v-if="closingSessionModal"
+                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+                dir="rtl"
+                @click.self="closeSessionModal"
+            >
+                <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#0a0f1d] border border-stone-200 dark:border-slate-800 p-5 shadow-2xl space-y-4">
+                    <div class="flex items-center justify-between border-b border-stone-100 dark:border-slate-800 pb-3">
+                        <h3 class="text-base font-black text-stone-900 dark:text-white">
+                            🏁 إنهاء جلسة {{ closingSessionModal.table_name }}
+                        </h3>
+                        <button type="button" @click="closeSessionModal" class="text-stone-400 hover:text-stone-600 dark:hover:text-slate-200 font-bold cursor-pointer">✕</button>
+                    </div>
+
+                    <div v-if="!closingSessionModal.can_close" class="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 p-3 text-xs font-bold text-amber-900 dark:text-amber-200">
+                        ⚠️ يوجد {{ closingSessionModal.unfinished_orders_count }} طلب قيد التنفيذ على هذه الطاولة. قم بتسليم الطلبات أولاً لتتمكن من إغلاق الجلسة.
+                    </div>
+
+                    <div class="space-y-2.5 rounded-xl bg-stone-50 dark:bg-slate-900/80 border border-stone-200 dark:border-slate-800 p-3.5 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-stone-500 dark:text-slate-400">مدة الجلسة المحتسبة:</span>
+                            <strong class="text-stone-900 dark:text-white">{{ closingSessionModal.elapsed_minutes }} دقيقة</strong>
+                        </div>
+                        <div v-if="closingSessionModal.is_mini_coffee" class="flex items-center justify-between gap-3">
+                            <label for="cashier-occupied-seats" class="text-stone-500 dark:text-slate-400">عدد الكراسي المشغولة:</label>
+                            <input
+                                id="cashier-occupied-seats"
+                                v-model.number="closingSeats"
+                                type="number"
+                                min="1"
+                                :max="closingSessionModal.table_capacity || 50"
+                                class="w-20 rounded-lg border-stone-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center font-bold text-stone-900 dark:text-white py-1 text-base sm:text-xs"
+                            />
+                        </div>
+                        <div v-if="closingSessionModal.is_mini_coffee && parseFloat(closingSessionModal.seat_fee_rate) > 0" class="flex justify-between">
+                            <span class="text-stone-500 dark:text-slate-400">رسم الكراسي ({{ closingSeats }} × {{ formatMoney(closingSessionModal.seat_fee_rate, authRestaurant?.currency) }}):</span>
+                            <strong class="text-stone-900 dark:text-white">{{ formatMoney(liveModalSeatFee(closingSessionModal), authRestaurant?.currency) }}</strong>
+                        </div>
+                        <div v-if="closingSessionModal.is_mini_coffee && (parseFloat(closingSessionModal.hourly_fee_rate) > 0 || parseFloat(closingSessionModal.estimated_hourly_fee) > 0)" class="flex justify-between">
+                            <span class="text-stone-500 dark:text-slate-400">رسوم التدفئة / الجلوس ({{ formatMoney(closingSessionModal.hourly_fee_rate, authRestaurant?.currency) }}/س):</span>
+                            <strong class="text-orange-700 dark:text-orange-300">{{ formatMoney(closingSessionModal.estimated_hourly_fee, authRestaurant?.currency) }}</strong>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-stone-500 dark:text-slate-400">طلبات غير مدفوعة:</span>
+                            <strong class="text-stone-900 dark:text-white">{{ formatMoney(closingSessionModal.orders_unpaid_total, authRestaurant?.currency) }}</strong>
+                        </div>
+                        <div class="flex justify-between border-t border-stone-200 dark:border-slate-800 pt-2 text-sm font-black">
+                            <span class="text-stone-900 dark:text-white">المستحق الإجمالي:</span>
+                            <span class="text-amber-700 dark:text-amber-400">{{ formatMoney(liveModalTotalDue(closingSessionModal), authRestaurant?.currency) }}</span>
+                        </div>
+                    </div>
+
+                    <label class="flex items-center gap-2.5 text-xs font-bold text-stone-700 dark:text-slate-200 cursor-pointer">
+                        <input
+                            v-model="closingPaymentConfirmed"
+                            type="checkbox"
+                            class="rounded border-stone-300 dark:border-slate-700 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span>تأكيد استلام الحساب النهائي وإغلاق الذمة</span>
+                    </label>
+
+                    <div class="flex gap-2.5 pt-1">
+                        <button
+                            type="button"
+                            @click="closeSessionModal"
+                            class="flex-1 rounded-xl bg-stone-100 dark:bg-slate-800 hover:bg-stone-200 dark:hover:bg-slate-700 py-2.5 text-xs font-bold text-stone-700 dark:text-slate-300 cursor-pointer"
+                        >
+                            إلغاء
+                        </button>
+                        <button
+                            type="button"
+                            :disabled="closingSessionSubmitting || !closingSessionModal.can_close"
+                            @click="confirmCloseSession"
+                            class="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-2.5 text-xs font-black text-white shadow-md cursor-pointer"
+                        >
+                            {{ closingSessionSubmitting ? 'جاري الإنهاء...' : 'تأكيد وإنهاء الجلسة' }}
                         </button>
                     </div>
                 </div>

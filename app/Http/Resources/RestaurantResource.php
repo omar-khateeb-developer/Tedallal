@@ -23,6 +23,7 @@ class RestaurantResource extends JsonResource
             'currency' => $this->currency,
             'auto_print_trigger' => $this->autoPrintTrigger(),
             'auto_print_on_ready' => $this->shouldAutoPrintOnReady(),
+            'hide_item_prices' => $this->shouldHideItemPrices(),
             'has_offers_feature' => $this->hasOffersFeature(),
             'mini_coffee_wheel_access' => $this->when($this->isMiniCoffee(), $this->miniCoffeeWheelAccessMethod()),
             'mini_coffee_payment_mode' => $this->when($this->isMiniCoffee(), $this->miniCoffeePaymentMode()),

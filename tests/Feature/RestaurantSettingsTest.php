@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Restaurant;
+use App\Models\RestaurantTable;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class RestaurantSettingsTest extends TestCase
@@ -124,5 +126,28 @@ class RestaurantSettingsTest extends TestCase
         $this->actingAs($staff)->patchJson('/api/admin/restaurant', [
             'auto_print_trigger' => 'on_served',
         ])->assertForbidden();
+    }
+
+    public function test_admin_can_toggle_hide_item_prices_and_customer_menu_receives_flag(): void
+    {
+        $admin = User::where('email', 'admin@bait-alsham.test')->firstOrFail();
+        $table = RestaurantTable::where('restaurant_id', $admin->restaurant_id)->firstOrFail();
+
+        $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
+            'hide_item_prices' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.hide_item_prices', true);
+
+        $this->get("/t/{$table->public_token}")
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Customer/Menu')
+                ->where('restaurant.hide_item_prices', true)
+            );
+
+        $this->actingAs($admin)->patchJson('/api/admin/restaurant', [
+            'hide_item_prices' => false,
+        ])->assertOk()
+            ->assertJsonPath('data.hide_item_prices', false);
     }
 }

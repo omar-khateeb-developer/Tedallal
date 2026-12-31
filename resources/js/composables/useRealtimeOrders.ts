@@ -32,6 +32,7 @@ export function useRestaurantOrders(
         onOrderUpdated: (order: OrderPayload) => void;
         onServiceCalled?: (payload: { service_call: ServiceCallPayload; table: any }) => void;
         onServiceAttended?: (payload: { service_call_id: number; table_id: number; status: string }) => void;
+        onTableUpdated?: () => void;
     },
 ) {
     let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -65,6 +66,11 @@ export function useRestaurantOrders(
                 .listen('.table.service_attended', (payload: { service_call_id: number; table_id: number; status: string }) => {
                     if (callbacks.onServiceAttended) {
                         callbacks.onServiceAttended(payload);
+                    }
+                })
+                .listen('.table.updated', () => {
+                    if (callbacks.onTableUpdated) {
+                        callbacks.onTableUpdated();
                     }
                 });
         });

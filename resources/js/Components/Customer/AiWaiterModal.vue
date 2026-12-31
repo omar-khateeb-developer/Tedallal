@@ -10,6 +10,7 @@ const props = defineProps<{
     restaurantName: string;
     currency: string;
     hasCartBar?: boolean;
+    hidePrices?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -454,7 +455,7 @@ defineExpose({
                                             </div>
                                             <div>
                                                 <h4 class="font-bold text-xs text-stone-900 dark:text-white">{{ item.name }}</h4>
-                                                <p class="text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-0.5" dir="ltr">
+                                                <p v-if="!hidePrices" class="text-[11px] font-bold text-purple-600 dark:text-purple-400 mt-0.5" dir="ltr">
                                                     {{ item.price }} {{ currency }}
                                                 </p>
                                             </div>

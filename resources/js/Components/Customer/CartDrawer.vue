@@ -19,11 +19,13 @@ const props = withDefaults(defineProps<{
     isTakeawayPoint?: boolean;
     initialPromoCode?: string;
     submitting?: boolean;
+    hidePrices?: boolean;
 }>(), {
     isPrepaid: false,
     isTakeawayPoint: false,
     initialPromoCode: '',
     submitting: false,
+    hidePrices: false,
 });
 
 const { viewportBackdropStyle } = useVisualViewportModal(toRef(props, 'open'));
@@ -260,7 +262,7 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                                 >
                                     النكهة: {{ item.selected_flavor }}
                                 </span>
-                                <p class="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5">
+                                <p v-if="!hidePrices" class="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5">
                                     {{ formatPriceValue(item.menu_item.price) }} {{ displayCurrency }}
                                 </p>
                             </div>
@@ -393,7 +395,7 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                 class="shrink-0 border-t border-stone-200 dark:border-slate-800 bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-md p-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-colors space-y-3"
             >
                 <!-- ملخص الحساب -->
-                <div class="space-y-1 text-xs">
+                <div v-if="!hidePrices" class="space-y-1 text-xs">
                     <div v-if="parseFloat(discountAmount) > 0" class="flex justify-between text-stone-500 dark:text-slate-400">
                         <span>المجموع قبل الخصم:</span>
                         <span>{{ subtotalFormatted }} {{ displayCurrency }}</span>
@@ -419,7 +421,7 @@ defineExpose({ load, count, subtotal, finalTotal, serviceType, generalNote, appl
                 >
                     <span v-if="submitting || isSubmittingLocal" class="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                     <span>{{ (submitting || isSubmittingLocal) ? 'جاري إرسال الطلب للمطبخ...' : 'إرسال الطلب الآن ⚡' }}</span>
-                    <span v-if="!submitting" class="text-xs bg-black/20 px-2.5 py-0.5 rounded-full font-black">
+                    <span v-if="!submitting && !hidePrices" class="text-xs bg-black/20 px-2.5 py-0.5 rounded-full font-black">
                         {{ finalTotalFormatted }} {{ displayCurrency }}
                     </span>
                 </button>

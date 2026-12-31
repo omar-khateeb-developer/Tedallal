@@ -160,9 +160,10 @@ final class OrderStatusTransitionService
             }
 
             // إغلاق جلسة الطاولة تلقائياً عند تقديم وسداد آخر طلب نشط لمنع تداخل الجلسات مع زبائن لاحقين
+            // في المقاهي الصغيرة: تبقى الجلسة مفتوحة حتى ينهيها الكاشير ليُحتسب وقت التدفئة والجلوس بدقة
             if ($target === OrderStatus::Served && $order->table_session_id) {
                 $session = $order->tableSession;
-                if ($session && $session->isActive()) {
+                if ($session && $session->isActive() && ! ($restaurant && $restaurant->isMiniCoffee())) {
                     $hasOtherActiveOrders = $session->orders()
                         ->where('id', '!=', $order->id)
                         ->whereNotIn('status', [OrderStatus::Served, OrderStatus::Cancelled])

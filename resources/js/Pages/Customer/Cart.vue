@@ -15,7 +15,7 @@ interface CartItem {
 }
 
 const props = defineProps<{
-    restaurant: { name: string; currency: string };
+    restaurant: { name: string; currency: string; hide_item_prices?: boolean };
     table: { name: string };
     publicToken: string;
 }>();
@@ -146,7 +146,7 @@ onMounted(loadCart);
                         >
                             النكهة: {{ item.selected_flavor }}
                         </span>
-                        <p class="text-sm font-black text-amber-700 dark:text-amber-400 mt-0.5">
+                        <p v-if="!restaurant.hide_item_prices" class="text-sm font-black text-amber-700 dark:text-amber-400 mt-0.5">
                             {{ formatPrice(item.menu_item.price) }}
                         </p>
                     </div>
@@ -219,7 +219,7 @@ onMounted(loadCart);
                 </p>
             </div>
 
-            <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-4 space-y-2 transition-colors">
+            <div v-if="!restaurant.hide_item_prices" class="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-4 space-y-2 transition-colors">
                 <div class="flex justify-between text-sm text-stone-600 dark:text-slate-300" v-if="appliedPromoCode">
                     <span>المجموع الفرعي</span>
                     <span>{{ formatPrice(subtotal) }}</span>

@@ -57,6 +57,13 @@ class RestaurantController extends ApiController
             unset($validated['auto_print_on_ready']);
         }
 
+        if ($request->has('hide_item_prices')) {
+            $features = $validated['features'] ?? ($restaurant->features ?? []);
+            $features['hide_item_prices'] = (bool) $request->boolean('hide_item_prices');
+            $validated['features'] = $features;
+            unset($validated['hide_item_prices']);
+        }
+
         $miniCoffeeSettings = [
             'mini_coffee_wheel_access',
             'mini_coffee_payment_mode',

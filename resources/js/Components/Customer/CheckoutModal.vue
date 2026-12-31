@@ -15,6 +15,7 @@ const props = defineProps<{
     loading: boolean;
     isPrepaid?: boolean;
     isTakeawayPoint?: boolean;
+    hidePrices?: boolean;
 }>();
 
 const { viewportBackdropStyle } = useVisualViewportModal(toRef(props, 'open'));
@@ -265,7 +266,7 @@ const emit = defineEmits<{
 
                 <!-- الفوتر الثابت بالأسفل: ملخص الحساب وزر الإرسال (ظاهر دائماً 100%) -->
                 <div class="shrink-0 border-t border-stone-200 dark:border-slate-800 bg-white/95 dark:bg-[#0a0f1d]/95 backdrop-blur-md px-5 pt-3.5 pb-[max(1.1rem,env(safe-area-inset-bottom))] space-y-3">
-                    <div class="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3 space-y-1">
+                    <div v-if="!hidePrices" class="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-3 space-y-1">
                         <div class="flex justify-between text-xs text-stone-600 dark:text-slate-300 font-medium">
                             <span>المجموع الفرعي:</span>
                             <span>{{ formatNum(subtotal) }} {{ displayCurrency }}</span>

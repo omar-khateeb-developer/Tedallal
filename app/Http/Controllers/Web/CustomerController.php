@@ -208,6 +208,7 @@ class CustomerController extends Controller
 
         $restaurantData = array_merge($table->restaurant->toArray(), [
             'currency' => $cleanCurrency,
+            'hide_item_prices' => $table->restaurant->shouldHideItemPrices(),
             'has_offers_feature' => $table->restaurant->hasOffersFeature(),
             'mini_coffee_wheel_access' => $table->restaurant->miniCoffeeWheelAccessMethod(),
             'payment_mode' => $table->restaurant->isPrepaid() ? 'prepaid' : 'postpaid',
@@ -326,6 +327,7 @@ class CustomerController extends Controller
         $cleanCurrency = MoneyCalculator::displayCurrency($table->restaurant->currency);
         $restaurantData = array_merge($table->restaurant->toArray(), [
             'currency' => $cleanCurrency,
+            'hide_item_prices' => $table->restaurant->shouldHideItemPrices(),
             'payment_mode' => $table->restaurant->isPrepaid() ? 'prepaid' : 'postpaid',
             'mini_coffee_session_fees' => $table->restaurant->isMiniCoffee() ? $table->restaurant->miniCoffeeSessionFeeSettings() : null,
         ]);

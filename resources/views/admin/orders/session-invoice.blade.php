@@ -27,9 +27,17 @@
                 </div>
             @endforeach
         @endforeach
-        @if((float) $session->session_fee_total > 0)
+        @if((float) $session->session_fee_total > 0 || $session->billing_started_at)
             <div class="line"></div>
-            <div class="row"><span>رسوم الجلسة</span><strong>{{ $money($session->session_fee_total) }} {{ $currency }}</strong></div>
+            @if((float) $session->seat_fee_amount > 0)
+                <div class="row"><span>رسم الكراسي ({{ $session->occupied_seats }} × {{ $money($session->seat_fee_rate) }})</span><strong>{{ $money($session->seat_fee_amount) }} {{ $currency }}</strong></div>
+            @endif
+            @if((float) $session->hourly_fee_amount > 0 || (float) $session->hourly_fee_rate > 0)
+                <div class="row"><span>تدفئة ومدة الجلوس ({{ (int) ($session->session_duration_minutes ?? 0) }} د)</span><strong>{{ $money($session->hourly_fee_amount) }} {{ $currency }}</strong></div>
+            @endif
+            @if((float) $session->session_fee_total > 0)
+                <div class="row"><span>إجمالي رسوم الجلسة</span><strong>{{ $money($session->session_fee_total) }} {{ $currency }}</strong></div>
+            @endif
         @endif
         <div class="line"></div>
         <div class="row"><span>الإجمالي</span><strong>{{ $money($grandTotal) }} {{ $currency }}</strong></div>

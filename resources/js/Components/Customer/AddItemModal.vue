@@ -16,6 +16,7 @@ const props = defineProps<{
     item: MenuItemOption | null;
     currency: string;
     loading: boolean;
+    hidePrices?: boolean;
 }>();
 
 const isOpen = computed(() => !!props.item);
@@ -120,7 +121,7 @@ function submitConfirm() {
                         </div>
                         <div class="min-w-0 flex-1">
                             <h3 class="text-lg font-bold text-stone-900 dark:text-white truncate">{{ item.name }}</h3>
-                            <p class="text-amber-700 dark:text-amber-400 font-black text-sm mt-0.5">{{ formatUnitPrice(item.price) }} {{ currency }} للقطعة</p>
+                            <p v-if="!hidePrices" class="text-amber-700 dark:text-amber-400 font-black text-sm mt-0.5">{{ formatUnitPrice(item.price) }} {{ currency }} للقطعة</p>
                         </div>
                         <div class="rounded-xl border border-stone-200 dark:border-slate-700 bg-stone-50 dark:bg-slate-900 px-3 py-1.5 text-center shrink-0">
                             <span class="block text-[10px] font-bold text-stone-500 dark:text-slate-400">المختار</span>
@@ -142,7 +143,7 @@ function submitConfirm() {
                             />
                         </div>
                         <h3 class="text-xl font-bold text-stone-900 dark:text-white">{{ item.name }}</h3>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div v-if="!hidePrices" class="flex flex-wrap items-center gap-2">
                             <p class="text-amber-700 dark:text-amber-400 font-black text-lg">{{ formatUnitPrice(item.price) }} {{ currency }}</p>
                             <p
                                 v-if="item.compare_at_price && Number(item.compare_at_price) > Number(item.price)"
@@ -189,6 +190,7 @@ function submitConfirm() {
                             :currency="currency"
                             :loading="loading"
                             :show-footer="false"
+                            :hide-prices="hidePrices"
                         />
                     </div>
 
@@ -227,7 +229,7 @@ function submitConfirm() {
                                         : (hasFlavors ? `أضف (${totalFlavorQty}) للسلة` : 'أضف للسلة'))
                             }}
                         </span>
-                        <span v-if="!loading && (!hasFlavors || totalFlavorQty > 0)" class="text-xs bg-black/20 px-2 py-0.5 rounded-full font-black">
+                        <span v-if="!loading && !hidePrices && (!hasFlavors || totalFlavorQty > 0)" class="text-xs bg-black/20 px-2 py-0.5 rounded-full font-black">
                             • {{ itemTotal }} {{ currency }}
                         </span>
                     </button>

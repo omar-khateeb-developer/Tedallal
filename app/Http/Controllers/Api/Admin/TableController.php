@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Enums\OrderStatus;
+use App\Enums\SessionStatus;
 use App\Events\TableUpdated;
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\RestaurantTableResource;
 use App\Models\RestaurantTable;
+use App\Models\TableSession;
 use App\Services\ActivityLogger;
 use App\Services\MiniCoffeeSessionFeeService;
 use App\Services\QrCodeService;
 use App\Services\RestaurantContext;
 use App\Services\TokenGenerator;
+use App\Support\MoneyCalculator;
 use App\Http\Requests\StoreTableRequest;
 use App\Http\Requests\UpdateTableRequest;
 use Illuminate\Http\Request;
@@ -36,6 +40,85 @@ class TableController extends ApiController
             ->get();
 
         return $this->success(RestaurantTableResource::collection($tables));
+    }
+
+    public function activeSessions(MiniCoffeeSessionFeeService $feeService)
+    {
+        $restaurant = $this->restaurantContext->current();
+        $isMiniCoffee = $restaurant->isMiniCoffee();
+        $feeSettings = $isMiniCoffee ? $restaurant->miniCoffeeSessionFeeSettings() : null;
+
+        $sessions = TableSession::query()
+            ->where('status', SessionStatus::Active)
+            ->whereHas('table', function ($q) use ($restaurant) {
+                $q->where('restaurant_id', $restaurant->id)
+                    ->where(function ($tq) {
+                        $tq->whereNull('table_type')
+                            ->orWhere('table_type', '!=', RestaurantTable::TYPE_TAKEAWAY);
+                    });
+            })
+            ->with([
+                'table',
+                'orders' => fn ($q) => $q->where('status', '!=', OrderStatus::Cancelled->value)->orderBy('id'),
+            ])
+            ->orderByDesc('started_at')
+            ->get()
+            ->map(function (TableSession $session) use ($feeService, $isMiniCoffee, $feeSettings) {
+                $table = $session->table;
+                $orders = $session->orders;
+                $unfinishedCount = $orders->whereIn('status', [
+                    OrderStatus::Pending,
+                    OrderStatus::Accepted,
+                    OrderStatus::Preparing,
+                    OrderStatus::Ready,
+                ])->count();
+
+                $ordersTotal = $orders->isEmpty()
+                    ? '0.00'
+                    : MoneyCalculator::add(...$orders->map(fn ($o) => (string) $o->total)->all());
+
+                $unpaidOrders = $orders->filter(fn ($o) => $o->paid_at === null);
+                $ordersUnpaidTotal = $unpaidOrders->isEmpty()
+                    ? '0.00'
+                    : MoneyCalculator::add(...$unpaidOrders->map(fn ($o) => (string) $o->total)->all());
+
+                $fees = $isMiniCoffee
+                    ? $feeService->estimateCurrentFees($session)
+                    : [
+                        'elapsed_minutes' => $session->started_at ? max(0, (int) $session->started_at->diffInMinutes(now())) : 0,
+                        'seat_fee_amount' => '0.00',
+                        'hourly_fee_amount' => '0.00',
+                        'session_fee_total' => '0.00',
+                    ];
+
+                return [
+                    'id' => $session->id,
+                    'table_id' => $session->table_id,
+                    'table_name' => $table?->name ?? 'طاولة',
+                    'table_capacity' => (int) ($table?->capacity ?? 4),
+                    'operational_stage' => $table?->operational_stage ?? 'seated',
+                    'started_at' => $session->started_at?->toIso8601String(),
+                    'billing_started_at' => $session->billing_started_at?->toIso8601String(),
+                    'occupied_seats' => max(1, (int) ($session->occupied_seats ?: 1)),
+                    'seat_fee_rate' => (string) ($session->seat_fee_rate ?? '0.00'),
+                    'hourly_fee_rate' => (string) ($session->hourly_fee_rate ?? '0.00'),
+                    'elapsed_minutes' => $fees['elapsed_minutes'],
+                    'estimated_seat_fee' => $fees['seat_fee_amount'],
+                    'estimated_hourly_fee' => $fees['hourly_fee_amount'],
+                    'estimated_fee_total' => $fees['session_fee_total'],
+                    'orders_count' => $orders->count(),
+                    'unfinished_orders_count' => $unfinishedCount,
+                    'orders_total' => $ordersTotal,
+                    'orders_unpaid_total' => $ordersUnpaidTotal,
+                    'grand_estimated_total' => MoneyCalculator::add($ordersUnpaidTotal, $fees['session_fee_total']),
+                    'can_close' => $unfinishedCount === 0,
+                    'is_mini_coffee' => $isMiniCoffee,
+                    'session_end_method' => $feeSettings['session_end_method'] ?? 'cashier_close',
+                ];
+            })
+            ->values();
+
+        return $this->success($sessions);
     }
 
     public function store(StoreTableRequest $request)
@@ -252,6 +335,15 @@ class TableController extends ApiController
 
         $session = $table->activeSession;
         if ($session) {
+            if ($request->boolean('payment_confirmed')) {
+                $session->orders()
+                    ->where('status', '!=', OrderStatus::Cancelled->value)
+                    ->whereNull('paid_at')
+                    ->update([
+                        'paid_at' => now(),
+                        'paid_by' => $request->user()?->id,
+                    ]);
+            }
             $session->close();
         }
 
